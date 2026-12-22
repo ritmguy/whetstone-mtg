@@ -4,7 +4,7 @@
 `roles.SYSTEM` prompt built from it. Version numbers below are fixed data: v2 is
 the hand baseline, v15 and v18 are the two full corpus runs (30,658 cards each
 when run; v18, still the active version on 2026-11-20, has since been topped up
-by new-set batches to 31,462), and every other version is an eval or
+by new-set and Arena-only batches to 32,158 on 2026-12-22), and every other version is an eval or
 verification subset. For the version consumers read
 today, run `decksmith corpus status`.
 

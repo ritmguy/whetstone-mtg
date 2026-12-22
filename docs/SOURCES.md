@@ -347,7 +347,7 @@ bind mount.
   slowly-corrupted table would otherwise overwrite the good copy within a week.
 - **The tracked file is no longer stuck at v15.** Since 2026-12-10 it is written
   by `annotations ship`: the hand baseline (v2) and the active pass (v18) only,
-  76,867 rows, nothing on a retired card. Until then it held 5 rows on retired
+  78,367 rows on 2026-12-22, nothing on a retired card. Until then it held 5 rows on retired
   `A-` cards, and a fresh install's import failed on them and loaded nothing
   ([operations.md](operations.md#shipping-card-roles-to-clones)).
 

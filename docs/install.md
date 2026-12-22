@@ -251,6 +251,9 @@ docker compose up -d --build web cron
 Rebuild and recreate **both** services. They share one image, so rebuilding for
 `web` alone leaves `cron` running yesterday's code.
 
+[CHANGELOG.md](../CHANGELOG.md) says when an update needs anything more, such as
+loading new card roles.
+
 Corpus schema changes are applied by `ingest`. The nightly refresh does it on
 its own; to apply one at once, run
 `docker compose run --rm decksmith ingest oracle`.

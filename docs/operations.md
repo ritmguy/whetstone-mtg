@@ -175,16 +175,12 @@ version, for restoring this deployment. Don't commit it.
 
 ## Disk space
 
-Every daily refresh downloads a new Scryfall dump of about 100 MB into
-`data/raw/`, dated by day, and nothing deletes the old ones: on the original
-deployment they reached 8.9 GB in three months. Only the newest of each kind is
-ever read again, so the older ones are safe to delete:
-
-```sh
-cd data/raw
-ls -1t oracle_cards-*.jsonl.gz  | tail -n +2 | xargs -r rm --
-ls -1t default_cards-*.jsonl.gz | tail -n +2 | xargs -r rm --
-```
+Every daily refresh downloads about 107 MB of new Scryfall dumps into
+`data/raw/`, dated by day. Once a dump has loaded, the same job deletes the
+older ones of its kind, so one of each stays. A night whose download or load
+fails deletes nothing. Before 2026-12-22 nothing deleted them, and they reached
+7.5 GB in under four months; the first refresh after you update clears that
+backlog.
 
 `cs_variants.json` is the Commander Spellbook export, about 800 MB. The
 Sunday combo job replaces it when Spellbook has published a newer one and

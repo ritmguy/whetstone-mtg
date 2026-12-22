@@ -140,7 +140,8 @@ def _ingest(args):
 
     if what in ("oracle", "all"):
         p, u = scryfall.download("oracle_cards")
-        run("oracle", lambda: scryfall.ingest_oracle(conn, p), "oracle_cards", u)
+        if run("oracle", lambda: scryfall.ingest_oracle(conn, p), "oracle_cards", u) is not None:
+            scryfall.prune(p)
         # A card the run retired leaves the name index, so tournament rows
         # that named it repoint to what replaced it -- the 53 AC12 slots on a
         # reverted `A-` card, 2026-10-08. Idempotent; costs ~1s when nothing moved.
@@ -164,7 +165,9 @@ def _ingest(args):
             predicates.SOURCE)
     if what in ("printings", "all"):
         p, u = scryfall.download("default_cards")
-        run("printings", lambda: scryfall.ingest_printings(conn, p), "default_cards", u)
+        if run("printings", lambda: scryfall.ingest_printings(conn, p),
+               "default_cards", u) is not None:
+            scryfall.prune(p)      # `arena-ids` reads the one that stays
     if what in ("arena-ids", "all"):
         # After `printings`: it reads the dump that run downloaded, plus
         # 17lands' card list. What a Player.log's card ids are (D55); 17 of

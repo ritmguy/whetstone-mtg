@@ -9,6 +9,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
 import sqlite3
 import urllib.request
 from datetime import datetime, timezone
@@ -68,6 +69,46 @@ def download(bulk_type: str, force: bool = False) -> tuple[Path, str]:
     print()
     tmp.rename(dest)
     return dest, updated_at
+
+
+# Exactly what `download` writes: a dated dump, or the `.part` an interrupted
+# one leaves. Nothing else in data/raw may match -- the paid batches' mappings
+# (`batch-*.json`) live there too, and cannot be fetched again.
+_DUMP = re.compile(r"(oracle_cards|default_cards)-(\d{4}-\d{2}-\d{2})\.jsonl\.(gz|part)")
+
+
+def prune(loaded: Path) -> tuple[int, int]:
+    """Delete the dumps of `loaded`'s kind dated BEFORE it. Returns (files, bytes).
+
+    Nothing deleted them until 2026-12-22: ~107 MB a night, and 145 files,
+    7.5 GB, on a disk that was 91% full. Every reader takes the newest dump
+    (`arenacards`, scripts/arena_probe.py), so an older one is never read again.
+
+    Call it only once `loaded` is in the corpus, so a night whose download or
+    load fails deletes nothing. The date comes from the NAME: copying the tree
+    to a new box on 2026-12-16 rewrote every mtime. A file that will not go is
+    reported and left, because the load it follows has already succeeded.
+    """
+    this = _DUMP.fullmatch(loaded.name)
+    if not this:
+        return 0, 0
+    files = freed = 0
+    for p in sorted(loaded.parent.glob(f"{this[1]}-*")):
+        m = _DUMP.fullmatch(p.name)
+        if not m or m[1] != this[1] or m[2] >= this[2]:
+            continue
+        try:
+            size = p.stat().st_size
+            p.unlink()
+        except OSError as e:
+            print(f"    could not delete {p.name}: {e}")
+            continue
+        files += 1
+        freed += size
+    if files:
+        print(f"    deleted {files} older {this[1]} dump{'s' if files > 1 else ''}"
+              f" ({freed / 1e6:,.0f} MB)")
+    return files, freed
 
 
 def _iter_cards(path: Path):

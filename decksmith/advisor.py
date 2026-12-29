@@ -30,7 +30,12 @@ MAX_HISTORY = 20          # a chat drawer, not an archive
 # advisor that has nothing more to say. The ceiling is not a target: the model
 # still stops at `end_turn`, so raising it lengthens nothing and only stops
 # starving the answer. Truncation is now also SAID rather than swallowed.
-MAX_ANSWER_TOKENS = 6144
+#
+# It was 6,144 until 2026-12-29, when an Ask on Fireworks' glm-5p3-flash had a
+# call stop at exactly 6,144 output tokens and the next question's reached
+# 5,876: that model reasons at length before it answers. 16,384 is what Brew's
+# calls already get.
+MAX_ANSWER_TOKENS = 16384
 # A 100-line decklist is about 1,000 tokens. This is 16k because `max_tokens`
 # is a THINKING PLUS OUTPUT budget and on opus-5 the thinking is most of it:
 # MEASURED on an ordinary Meren brief, **4,338 of 5,174 output tokens were

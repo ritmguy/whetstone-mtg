@@ -397,17 +397,14 @@ button.navlink:disabled{opacity:.45;cursor:default}
 .identity-rule{height:2px;border-radius:var(--radius);margin:var(--s3) 0 0;
   background:linear-gradient(90deg,var(--accent),var(--accent-2))}
 
-/* Reasoning: quieter than the answer, deliberately. It is the model working,
-   not the model's output, and it must not read as the decklist. Clipped to a
-   tail so a minute of thinking cannot push the page around. */
-.thinkfeed{font:400 var(--t-xs)/1.55 "Alegreya Sans",sans-serif;font-style:italic;
+/* The wait before the first word: "thinking… 35s". The model's reasoning
+   itself is never shown (2026-12-29). */
+.thinkfeed{font:400 var(--t-xs)/1.55 "Alegreya Sans",sans-serif;
   color:var(--ink-3);background:var(--panel-2);border:1px solid var(--rule);
-  border-radius:var(--radius);padding:.5rem .7rem;margin:.4rem 0 0;
-  max-height:7.5rem;overflow:hidden;display:flex;flex-direction:column-reverse}
+  border-radius:var(--radius);padding:.5rem .7rem;margin:.4rem 0 0}
 
 .waited{font-family:"IBM Plex Mono",monospace;font-style:normal;
   color:var(--ink-2)}
-.thinkfeed.waitonly{font-style:normal;display:block;max-height:none}
 
 /* ------------------------------------------------ decks, grouped by format */
 /* `.fmthead` IS `.layerhead` (see "layers", below) with the Decks page's own

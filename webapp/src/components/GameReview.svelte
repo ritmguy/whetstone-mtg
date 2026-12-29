@@ -11,7 +11,8 @@
   The words are the model's, rendered by `Prose` (no `{@html}`: model output
   carrying card names is never markup). Card names in it open the card, the
   same cards the record names. While it writes, its lookups show as one line
-  each, like Ask's, and its reasoning shows only until the first word lands.
+  each, like Ask's, with a clock until the first word lands. Its reasoning is
+  never shown.
 
   Nothing is drawn when no AI is configured (`llm: false`, graceful absence).
   A failed or cut-off review keeps nothing on the server, so the kept one, if
@@ -37,7 +38,15 @@
 
   let busy = $state(false)
   let text = $state('')
-  let thinking = $state('')
+  // Seconds since the review started: the wait runs about a minute.
+  let since = $state(0)
+  let now = $state(0)
+  const waited = $derived(since ? Math.max(0, Math.floor((now - since) / 1000)) : 0)
+  $effect(() => {
+    if (!busy) return
+    const tick = setInterval(() => (now = Date.now()), 1000)
+    return () => clearInterval(tick)
+  })
   let tools = $state<string[]>([])
   let failed = $state('')
   let ctl: AbortController | null = null
@@ -45,16 +54,16 @@
   // Another game opened: whatever was streaming belongs to the old one.
   $effect(() => {
     void game.match_id; void game.n
-    return () => { ctl?.abort(); busy = false; text = ''; thinking = ''; tools = []; failed = '' }
+    return () => { ctl?.abort(); busy = false; text = ''; tools = []; failed = '' }
   })
 
   async function review() {
-    busy = true; text = ''; thinking = ''; tools = []; failed = ''
+    busy = true; text = ''; tools = []; failed = ''
+    since = now = Date.now()
     ctl = new AbortController()
     try {
       await readSse(`/api/arena/game/${encodeURIComponent(game.match_id)}/${game.n}/review`, {}, e => {
-        if (e.stage === 'retry') { text = ''; thinking = ''; tools = [] }
-        if (e.thinking) thinking += e.thinking
+        if (e.stage === 'retry') { text = ''; tools = [] }
         if (e.tool) tools = [...tools, e.summary || e.tool]
         if (e.delta) text += e.delta
       }, ctl.signal)
@@ -81,7 +90,9 @@
       {#if tools.length}
         <div class="asklooks">{#each tools as t, i (i)}<div class="brewquiet">{t}</div>{/each}</div>
       {/if}
-      {#if thinking && !text}<p class="thinkfeed">{thinking.slice(-420)}</p>{/if}
+      {#if !text && waited >= 2}
+        <p class="thinkfeed">thinking… <span class="waited">{waited}s</span></p>
+      {/if}
       <div class="mlrevbody"><Prose {text} cursor={true} {cards} {oncard} {onturn} /></div>
     </div>
   {:else if game.review}

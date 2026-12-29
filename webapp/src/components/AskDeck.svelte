@@ -90,9 +90,9 @@
     const reply = askbus.messages[askbus.messages.push({ role: 'assistant', content: '' }) - 1]
     askbus.busy = true
     settled().then(toQuestion)
-    // Same clock as the builder, same reason: opus-5 thinks before it writes
-    // and returns its reasoning signed but empty, so until the first word
-    // arrives the elapsed time is the only true thing to show.
+    // Same clock as the builder, same reason: the model thinks before it
+    // writes, and its reasoning is never shown (Chris, 2026-12-29), so until
+    // the first word arrives this and the lookups are the signs of life.
     askSince = Date.now(); now = Date.now()
     const tick = setInterval(() => (now = Date.now()), 1000)
     try {
@@ -102,14 +102,11 @@
         // showed goes, or two answers would splice mid-sentence.
         if (d.stage === 'retry') {
           reply.content = ''
-          reply.thinking = ''
           reply.tools = []
           reply.handoff = undefined
         }
-        // Reasoning, kept apart from the answer. Svelte 5: after
-        // `arr.push(obj)` the reactive object is the one taken BACK OUT, so
-        // this writes to `reply`, not to a detached literal.
-        if (d.thinking) reply.thinking = (reply.thinking ?? '') + d.thinking
+        // `d.thinking` is dropped on purpose: Fireworks' GLM streams its raw
+        // reasoning, and half-formed guesses about cards read as advice.
         if (d.delta) reply.content += d.delta
         // A lookup, as one line: until the first word lands it is the only
         // sign the answer is getting somewhere.
@@ -295,16 +292,9 @@
       <div class="msg {m.role}">
         {#if m.role === 'assistant'}
           {@render lookups(m.tools ?? [], askbus.busy && i === askbus.messages.length - 1)}
-          <!-- Only while the answer is still empty. opus-5 is adaptive, so a
-               question that makes it think shows a bare cursor until the first
-               word lands; once words arrive the reasoning has served its
-               purpose and the answer is what the reader wants. -->
-          {#if m.thinking && !m.content}
-            <p class="thinkfeed">{m.thinking.slice(-420)}</p>
-          {/if}
           <!-- The clock stops being useful the instant real words arrive. -->
           {#if askbus.busy && !m.content && i === askbus.messages.length - 1 && waited >= 2}
-            <p class="thinkfeed waitonly">thinking… <span class="waited">{waited}s</span></p>
+            <p class="thinkfeed">thinking… <span class="waited">{waited}s</span></p>
           {/if}
           <Prose text={m.content} cursor={askbus.busy && i === askbus.messages.length - 1}
                  {cards} oncard={oid => openCard(m.content, oid)} onlit={lit} />

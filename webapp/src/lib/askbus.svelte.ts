@@ -23,17 +23,11 @@
  * chat is right anyway -- on a database that already recycled one, and on any
  * future path that inserts a deck without going through there.
  */
-// `thinking` arrived with the reasoning-delta work and this type never learned
-// about it -- fine at runtime, wrong on paper, and invisible because nothing
-// ran svelte-check. It is the first thing that tooling ever caught. Optional
-// because only an assistant reply carries one, and only when the model streams
-// reasoning; `content` is always present.
 import type { DeckBundle, Handoff } from './types'
 
 export type Msg = {
   role: 'user' | 'assistant'
   content: string
-  thinking?: string
   /** The lookups an answer made (brew-merge M4: Ask runs on the engine's tool
    *  loop), one line each, as the stream's `tool` events said them. */
   tools?: { name: string; summary: string }[]

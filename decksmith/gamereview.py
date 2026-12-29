@@ -50,7 +50,7 @@ from . import arenagame as AG
 # six calls without an answer is a loop circling, and Ask's eight is sized for
 # open questions about a whole deck.
 REVIEW_MAX_STEPS = 6
-# Thinking PLUS the review, per call. Not Ask's 6,144: a review runs at high
+# Thinking PLUS the review, per call. Not Ask's (6,144 then): a review runs at high
 # effort (D15) over a whole game's record -- the Merfolk game is 22 turns --
 # and `turn.py` measured a hard brief spending all of 8,192 on reasoning
 # before writing a word. A truncated review is not kept, so the cap is set

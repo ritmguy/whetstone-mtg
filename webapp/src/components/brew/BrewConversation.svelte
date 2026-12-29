@@ -25,8 +25,8 @@
   over every card that answer names, in the order it names them, with why
   each is in the draft. A live answer gains its links when the turn is saved
   and the page reloads the transcript.
-  Reasoning never joins the answer: it sits in the feed above it while the
-  answer is still empty, exactly as on the Ask tab.
+  The model's reasoning is never shown, whichever provider sends it: a clock
+  runs while the answer is still empty, exactly as on the Ask tab.
 
   Props
     messages   the saved transcript (BrewMessage[])
@@ -203,9 +203,8 @@
       {@render who('AI', null)}
       {#each t.retries as p, j (j)}<p class="brewquiet brewretry">retrying with {p}</p>{/each}
       {@render lookups(t.tools, true)}
-      {#if t.thinking && !t.text}<p class="thinkfeed">{t.thinking.slice(-420)}</p>{/if}
       {#if busy && last && !t.text && waited >= 2}
-        <p class="thinkfeed waitonly">thinking… <span class="waited">{waited}s</span></p>
+        <p class="thinkfeed">thinking… <span class="waited">{waited}s</span></p>
       {/if}
       <div class="brewprose"><Prose text={t.text} cursor={busy && last} /></div>
       {#if t.batch}{@render batch(t.batch)}{/if}

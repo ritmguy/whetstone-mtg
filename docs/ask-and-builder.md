@@ -89,7 +89,7 @@ first deck's chat was sent as the second's history.
 
 **Truncation is reported.** `max_tokens` is thinking plus output; at 2,048 an
 answer stopped mid-sentence with a clean `done`. `MAX_ANSWER_TOKENS` is now
-6,144, and a `max_tokens` stop, or the step cap, sends an `error` after the
+16,384 (6,144 until 2026-12-29, when glm-5p3-flash spent all of it on one call), and a `max_tokens` stop, or the step cap, sends an `error` after the
 partial answer.
 
 `advisor.ask` is the plain one-call path (no lookups, no hand-off); since M4
@@ -135,7 +135,9 @@ all that happened, so it streamed as `thinking`. On opus-5 it is empty (a
 zero-length `thinking_delta` beside a 1,140-character signature), so a browser
 clock fills the wait; groq's gpt-oss-120b returned 317 readable characters. It
 never rides on `delta`: the builder parsed deltas as the decklist, and Ask and
-Brew append them to the answer.
+Brew append them to the answer. **The page never shows it** (2026-12-29): GLM on
+Fireworks streams its raw reasoning, so Ask, Brew and the game review drop the
+event and show only the clock and the lookups.
 
 ## The SSE contract
 
@@ -146,7 +148,7 @@ turn and the game review.
 | Event | Meaning | Routes |
 |---|---|---|
 | `{"delta": str}` | answer text | ask, brew, review |
-| `{"thinking": str}` | reasoning, never part of the answer | ask, brew, review |
+| `{"thinking": str}` | reasoning, never part of the answer; the page drops it | ask, brew, review |
 | `{"stage": "retry", "provider": str}` | the whole turn restarts on `provider`; throw away what the failed attempt showed | ask, brew, review |
 | `{"stage": "filling", "slots": int}` | a Build the rest turn has begun, with this many empty slots | brew |
 | `{"tool": str, "summary": str}` | a lookup or write the model asked for, as one readable line ("looking up reach for The Theorist, Jace Beleren") | ask, brew, review |

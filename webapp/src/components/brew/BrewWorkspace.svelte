@@ -227,7 +227,7 @@
 
   // Follow the stream, but only for a reader who is already at the end. The
   // box is pinned to the bottom of the screen, so every line a turn adds --
-  // a lookup, the reasoning feed, the answer, a batch -- arrives UNDER it
+  // a lookup, the clock, the answer, a batch -- arrives UNDER it
   // unless the page moves; a reader who has scrolled up to re-read is left
   // alone. Screenshot-caught: mid-turn, the retry line showed and everything
   // after it was behind the box.
@@ -245,7 +245,7 @@
     if (!fill && q === undefined) draft = ''
     draftError = ''
     fresh = []
-    local.push({ user: text, text: '', thinking: '', tools: [], retries: [],
+    local.push({ user: text, text: '', tools: [], retries: [],
                  error: '', stopped: false, applied: false, field_edits: [], fill, batch: null })
     // The proxy, taken back out: writes to the pushed literal would not render.
     const turn = local[local.length - 1]
@@ -261,17 +261,16 @@
 
     const take = (e: SseEvent) => {
       // The whole turn restarts on the next provider (D10). What the failed
-      // one wrote is not part of the answer, so it goes -- text, reasoning
-      // and lookups alike, since the retry runs its lookups again.
+      // one wrote is not part of the answer, so it goes -- text and
+      // lookups alike, since the retry runs its lookups again.
       if (e.stage === 'retry') {
         turn.text = ''
-        turn.thinking = ''
         turn.tools = []
         turn.retries.push(String(e.provider ?? 'the next provider'))
         return
       }
       if (e.stage === 'filling' && typeof e.slots === 'number') filling = e.slots
-      if (e.thinking) turn.thinking += e.thinking
+      // `e.thinking` is dropped on purpose: reasoning is never shown.
       if (e.delta) turn.text += e.delta
       if (e.tool) turn.tools.push({ name: e.tool, summary: e.summary ?? '' })
       if (e.batch) { landBatch(e.batch); turn.batch = e.batch.id; turn.applied = true }

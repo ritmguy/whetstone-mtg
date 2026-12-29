@@ -175,7 +175,6 @@ export type Row = {
 export type LocalTurn = {
   user: string
   text: string
-  thinking: string
   tools: { name: string; summary: string }[]
   /** Providers the turn restarted on (D10), in order. */
   retries: string[]

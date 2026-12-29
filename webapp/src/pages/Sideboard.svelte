@@ -170,7 +170,10 @@
   // measurement. The engine sends null rates and moves there (refuse to
   // report noise; brew-merge Stage B), and a column or stat of nothing is
   // left out rather than drawn as dashes.
-  const rated = $derived((data?.field ?? []).some((r: FieldRow) => r.win_rate != null))
+  const rated = $derived((data?.field ?? []).some((r: FieldRow) => r.top8_rate != null))
+  const top8Tip = (r: ShareRow) => r.top8_rate == null
+    ? `${Number(r.top8_matches)} top-8 matches: too few for a rate`
+    : `Won ${Number(r.top8_won)} of ${Number(r.top8_matches)} top-8 matches, mirrors left out`
   const moved = $derived((data?.field ?? []).some((r: FieldRow) => r.change != null))
   const trendHead = $derived(data ? trendHeadline(data.trend.rows, data.trend.months, data.field[0]?.archetype ?? '') : '')
 
@@ -291,17 +294,20 @@
         recent lists, and to import it. Shares are of every deck in the format. Piles that matched no
         archetype definition are bucketed as “&lt;Colour&gt; Unknown”, marked ?, and
         ranked in rather than dropped — which is why these sum to less than 100%.
-        {#if rated}Winning records is the share of that archetype's decks that finished
-        with a winning record — decks, not games.{:else}This field's results aren't
+        {#if rated}Top-8 matches won is how often the archetype won in the knockout rounds
+        of MTGO Challenges, against a different archetype. Those rounds are the only
+        matches MTGO publishes, so it says how a deck does against others that made a top 8,
+        not against the whole field. ± is the give-or-take: two decks whose ranges overlap
+        can't be told apart. A dash means fewer than 100 matches.{:else}This field's results aren't
         published, only its decklists, so it shows who you'll face but not who is
         winning.{/if}</p></div>
-    <!-- "WIN RATE" was never a win rate, and every player read 45% as "loses
-         more than half" when the truth is closer to the opposite (5a finding
-         23). The column counts DECKS with a winning record. -->
+    <!-- A real win rate since 2026-12-29, of top-8 matches only, so the head
+         says which. "Winning records", before it, measured how much of an
+         archetype came from Leagues (`metagame.top8_rates`). -->
     <p class="headline sm">{fieldHeadline(data.field)}</p>
     {#if rated}
       <div class="sharehead" class:moved aria-hidden="true">
-        <span>archetype</span><span></span><span>share</span><span>winning records</span>
+        <span>archetype</span><span></span><span>share</span><span>top-8 matches won</span>
         {#if moved}<span>since {monthName(firstMonth)}</span>{/if}
       </div>
     {/if}
@@ -309,7 +315,8 @@
          ("11.8% 12 decks"), so the head row goes too. A field with a trend
          and no results is not one we hold; `moved` waits on `rated`. -->
     <Shares rows={data.field} valueKey="decks" labelKey="archetype"
-            unit="decks" rateKey={rated ? 'win_rate' : ''} moveKey={rated && moved ? 'change' : ''}
+            unit="decks" rateKey={rated ? 'top8_rate' : ''} marginKey="top8_margin" rateTip={top8Tip}
+            moveKey={rated && moved ? 'change' : ''}
             since={monthName(firstMonth)} onpick={pick} />
   </section>
 
@@ -396,24 +403,24 @@
         <span class="n">maindeck, lands excluded</span></div>
       <div class="infonote" id="sb-staples-why" hidden={!staplesWhy}>
         <p>Every deck runs lands, so lands are excluded — otherwise this
-          is a basic-land census.{#if rated}{' '}“In winning decks” is the share of the
-          {data.winner_pool.toLocaleString()} decks with a <em>strictly</em> winning record
-          that run the card — compare it with the share beside it. A 3-3 finish is not
-          counted, and decks whose result never parsed are left out entirely.{/if}</p></div>
+          is a basic-land census.{#if rated}{' '}“In top 8s” is the share of the
+          {data.top8_pool.toLocaleString()} decks that finished a Challenge in the top 8
+          that run the card. Compare it with the share beside it, which is of every
+          published deck, Leagues included.{/if}</p></div>
       <p class="headline sm">{staplesHeadline(data.staples)}</p>
       <div class="tblwrap">
         <table>
-          <!-- No "in winning decks" where no result was published: a column
+          <!-- No "in top 8s" where no result was published: a column
                of dashes on every row (Historic), the same noise as above. -->
           <thead><tr><th>card</th><th class="num">copies</th>
-            <th class="num">share</th>{#if rated}<th class="num">in winning decks</th>{/if}</tr></thead>
+            <th class="num">share</th>{#if rated}<th class="num">in top 8s</th>{/if}</tr></thead>
           <tbody>
             {#each data.staples as c (c.name)}
               <tr><td>{#if c.oracle_id}<button type="button" class="cardlink" aria-haspopup="dialog"
                     onclick={e => openCard(data?.staples ?? [], c.name, e)}>{c.name}</button>{:else}{c.name}{/if}</td>
                 <td class="num">{c.avg_copies.toFixed(1)}</td>
                 <td class="num">{pct(c.share)}%</td>
-                {#if rated}<td class="num">{c.win_share == null ? '—' : pct(c.win_share) + '%'}</td>{/if}
+                {#if rated}<td class="num">{c.top8_share == null ? '—' : pct(c.top8_share) + '%'}</td>{/if}
               </tr>
             {/each}
           </tbody>

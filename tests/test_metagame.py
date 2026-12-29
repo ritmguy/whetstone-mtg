@@ -349,7 +349,7 @@ def test_reresolve_is_idempotent_and_leaves_nothing_it_can_fix():
 # ------------------------------------------------ caches, and their invalidation
 
 def test_playrate_callers_cannot_write_into_the_cache():
-    """`/api/sideboard` sets `win_share` on every row it gets back. Handing out
+    """`/api/sideboard` sets `top8_share` on every row it gets back. Handing out
     the cached dicts would make that a write into shared state -- benign while
     the value is identical every request, and a cross-request leak as soon as
     it is not."""
@@ -410,3 +410,54 @@ def test_a_trend_of_one_month_has_no_change():
     if len(t["months"]) != 1:
         pytest.skip("the test copy's Historic field is not one month")
     assert t["rows"] and all(r["change"] is None for r in t["rows"])
+
+
+# ------------------------------------------------- the top-8 rate (2026-12-29)
+
+def _knockouts(matches, extra_deck=False):
+    """A field of one event: A, B and C are archetypes named by their player's
+    first letter, and every match is (player, player, winner)."""
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.executescript("""
+        CREATE TABLE meta_event (id TEXT, format TEXT);
+        CREATE TABLE meta_deck (event_id TEXT, player TEXT, archetype TEXT);
+        CREATE TABLE meta_match (event_id TEXT, player1 TEXT, player2 TEXT, winner TEXT);
+        INSERT INTO meta_event VALUES ('e', 'modern');""")
+    for p in {p for m in matches for p in m[:2]}:
+        c.execute("INSERT INTO meta_deck VALUES ('e', ?, ?)", (p, p[0]))
+    if extra_deck:
+        c.execute("INSERT INTO meta_deck VALUES ('e', 'A1', 'C')")
+    c.executemany("INSERT INTO meta_match VALUES ('e', ?, ?, ?)", matches)
+    return c
+
+
+def test_top8_rate_counts_matches_and_leaves_mirrors_out():
+    m = [("A1", "B1", "A1")] * 75 + [("B1", "A1", "B1")] * 25
+    r = metagame.top8_rates(_knockouts(m + [("A1", "A2", "A1")] * 50), "modern")
+    assert (r["A"]["matches"], r["A"]["won"], r["A"]["rate"]) == (100, 75, 0.75)
+    assert r["B"]["rate"] == 0.25
+    assert round(r["A"]["margin"], 3) == 0.085
+
+
+def test_top8_rate_says_nothing_under_its_floor():
+    r = metagame.top8_rates(_knockouts([("A1", "B1", "A1")] * 99), "modern")
+    assert r["A"]["matches"] == 99
+    assert r["A"]["rate"] is None and r["A"]["margin"] is None
+
+
+def test_top8_rate_skips_a_draw_and_a_player_with_two_decks():
+    assert metagame.top8_rates(_knockouts([("A1", "B1", None)]), "modern") == {}
+    assert metagame.top8_rates(_knockouts([("A1", "B1", "A1")], extra_deck=True),
+                               "modern") == {}
+
+
+def test_top8_staples_are_challenge_finishes_not_league_records():
+    """The pool is decks placed 1st to 8th: never a 5-0, never a 9th."""
+    conn = db.connect()
+    want = conn.execute("""SELECT COUNT(*) FROM meta_deck d
+        JOIN meta_event e ON e.id = d.event_id WHERE e.format = 'modern'
+        AND d.result IN ('1st Place','2nd Place','3rd Place','4th Place',
+                         '5th Place','6th Place','7th Place','8th Place')""").fetchone()[0]
+    rows = metagame.playrate(conn, "modern", zone="main", limit=5, top8_only=True)
+    assert want and rows[0]["pool"] == want

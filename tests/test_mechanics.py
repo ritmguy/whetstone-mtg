@@ -932,14 +932,14 @@ def _suggest_world(tmp_path):
     c = conn
     c.executescript("""
         CREATE TABLE corpus.legality (oracle_id TEXT, format TEXT, status TEXT);
-        CREATE TABLE corpus.printing (oracle_id TEXT, price_usd REAL);
+        CREATE TABLE corpus.printing (oracle_id TEXT, price_usd REAL, set_code TEXT, collector_number TEXT);
         CREATE TABLE collection_item (oracle_id TEXT);
         ALTER TABLE corpus.card ADD COLUMN color_identity TEXT;
         ALTER TABLE corpus.card ADD COLUMN edhrec_rank INTEGER;""")
     names = [r[0] for r in c.execute("SELECT oracle_id FROM corpus.card")]
     c.executemany("INSERT INTO corpus.legality VALUES (?, 'commander', ?)",
                   [(n, "banned" if n == "banned" else "legal") for n in names])
-    c.executemany("INSERT INTO corpus.printing VALUES (?, ?)",
+    c.executemany("INSERT INTO corpus.printing (oracle_id, price_usd) VALUES (?, ?)",
                   [(n, 2.0 if n != "cand0" else 50.0) for n in names if n != "digital"])
     c.execute("UPDATE corpus.card SET color_identity = CASE WHEN oracle_id='offcolour'"
               " THEN '[\"U\"]' ELSE '[\"B\"]' END")
@@ -986,8 +986,8 @@ def test_obtainable_follows_the_format():
     for paper in ("commander", "modern", "standard", "pioneer", "legacy", "pauper"):
         assert mechanics.obtainable(paper) == mechanics._OBTAINABLE
     c = sqlite3.connect(":memory:")
-    c.executescript("""CREATE TABLE card (oracle_id TEXT); CREATE TABLE printing (oracle_id TEXT, price_usd REAL);
-        INSERT INTO card VALUES ('paper'), ('arena'); INSERT INTO printing VALUES ('paper', 1.0), ('arena', NULL);""")
+    c.executescript("""CREATE TABLE card (oracle_id TEXT); CREATE TABLE printing (oracle_id TEXT, price_usd REAL, set_code TEXT, collector_number TEXT);
+        INSERT INTO card VALUES ('paper'), ('arena'); INSERT INTO printing (oracle_id, price_usd) VALUES ('paper', 1.0), ('arena', NULL);""")
 
     def got(fmt):
         return {o for (o,) in c.execute(f"SELECT oracle_id FROM card c WHERE {mechanics.obtainable(fmt)}")}
@@ -1007,7 +1007,7 @@ def _field_suggest_world(tmp_path, fmt):
         CREATE TABLE meta_deck (id INTEGER PRIMARY KEY, event_id TEXT);
         CREATE TABLE meta_deck_card (deck_id INT, card_name TEXT, oracle_id TEXT, zone TEXT, count INT);
         CREATE TABLE legality (oracle_id TEXT, format TEXT, status TEXT);
-        CREATE TABLE printing (oracle_id TEXT, price_usd REAL);
+        CREATE TABLE printing (oracle_id TEXT, price_usd REAL, set_code TEXT, collector_number TEXT);
         INSERT INTO meta_event VALUES ('e1', '{fmt}');""")
     cands = ["arena", "c1", "c2", "c3", "c4", "c5"]
     ids = ["pay1", "pay2", "bear", *cands]
@@ -1021,7 +1021,7 @@ def _field_suggest_world(tmp_path, fmt):
                   [(i, "bear", "bear") for i in range(1, 12)]
                   + [(12, o, o) for o in ("pay1", "pay2", *cands)])
     c.executemany("INSERT INTO legality VALUES (?,?,'legal')", [(o, fmt) for o in ids])
-    c.executemany("INSERT INTO printing VALUES (?,?)", [(o, None if o == "arena" else 1.0) for o in ids])
+    c.executemany("INSERT INTO printing (oracle_id, price_usd) VALUES (?,?)", [(o, None if o == "arena" else 1.0) for o in ids])
     c.execute("INSERT INTO deck VALUES (1, ?)", (fmt,))
     c.executemany("INSERT INTO deck_card VALUES (1,?,'main',4)", [("pay1",), ("pay2",)])
     c.commit(); c.close()

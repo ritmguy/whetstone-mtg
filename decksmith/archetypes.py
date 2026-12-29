@@ -374,16 +374,16 @@ def classify_all(conn: sqlite3.Connection, fmt: str) -> dict:
 
 
 def breakdown(conn: sqlite3.Connection, fmt: str,
-              limit: int = 20, winners_only: bool = False) -> list[dict]:
-    sql = """SELECT d.archetype, d.archetype_kind, COUNT(*) n,
-                    SUM(CASE WHEN d.wins > COALESCE(d.losses,0) THEN 1 ELSE 0 END) won
+              limit: int = 20) -> list[dict]:
+    """The biggest archetypes by share of every deck. How they DO is
+    `metagame.top8_rates`: a count of winning records rode here until
+    2026-12-29 and measured League share instead (see there)."""
+    sql = """SELECT d.archetype, d.archetype_kind, COUNT(*) n
              FROM meta_deck d JOIN meta_event e ON e.id=d.event_id
-             WHERE e.format=? AND d.archetype IS NOT NULL"""
-    if winners_only:
-        sql += " AND d.wins IS NOT NULL AND d.wins > COALESCE(d.losses,0)"
-    sql += " GROUP BY d.archetype ORDER BY n DESC LIMIT ?"
+             WHERE e.format=? AND d.archetype IS NOT NULL
+             GROUP BY d.archetype ORDER BY n DESC LIMIT ?"""
     rows = conn.execute(sql, (fmt, limit)).fetchall()
     total = conn.execute("""SELECT COUNT(*) FROM meta_deck d
         JOIN meta_event e ON e.id=d.event_id WHERE e.format=?""", (fmt,)).fetchone()[0]
     return [{"archetype": r[0], "kind": r[1], "decks": r[2],
-             "share": r[2] / total if total else 0, "winning": r[3]} for r in rows]
+             "share": r[2] / total if total else 0} for r in rows]

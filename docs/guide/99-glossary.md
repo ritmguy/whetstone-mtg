@@ -39,7 +39,7 @@ The words you'll meet around Whetstone, in alphabetical order.
 - **flexible removal** — a role: removal that can hit more than one kind of permanent, like an artifact or an enchantment, or any nonland permanent.
 - **Game Changer** — a card on WotC's list of cards that raise a Commander deck's power. Brackets 1 and 2 allow none, bracket 3 allows up to three.
 - **impact** — how much an upgrade pick helps, scored up to 10. A combo that wins the game scores 10.
-- **in winning decks** — on Sideboard, the share of decks with a strictly winning record that run a card. Compare it with the card's plain share. Like **winning records**, it only sees events that publish a record.
+- **in top 8s** — on Sideboard, the share of decks that finished a Challenge in the top 8 and run a card. Compare it with the card's plain share.
 - **lockdown** — a role: cards that shut an opposing permanent off without removing it, like Pacifism effects or Song of the Dryads.
 - **made with Brew** — the tag on a deck tile when you built the deck in Brew.
 - **made with Build** — the tag on a deck tile when the deck came from Build, the page that built Commander decks before Brew replaced it. Those decks keep the tag.
@@ -79,6 +79,6 @@ The words you'll meet around Whetstone, in alphabetical order.
 - **upgrade** — a card the Upgrades tab suggests adding: a land that fixes your colours, or a card that completes a combo.
 - **version** — a saved copy of a deck's list from earlier. One is kept before **Update from list** replaces it, at each Brew checkpoint, and when you press **Save this version**.
 - **wildcards** — what a deck costs to craft on Arena, by rarity, like **8M 16R 6U**. Shown for Historic brews in place of a paper price.
-- **winning records** — the share of an archetype's tournament decks that finished with more wins than losses. It counts decks, not games. Big events that publish only a placing, not a record, count as not winning, so read it loosely.
+- **top-8 matches won** — on Sideboard, how often an archetype won in the knockout rounds of MTGO Challenges, with a give-or-take. Mirror matches are left out. It compares decks that made a top 8, not the whole field.
 - **worth a look** — the label on a finding that's unusual but not broken.
 - **your field** — the decks you face: opponents from your MTGA log, and decks you've pasted or named in Brew. Only you see it. Sideboard's Historic tab shows it, with how you did against each.

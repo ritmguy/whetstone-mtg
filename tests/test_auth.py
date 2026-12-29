@@ -114,6 +114,25 @@ def test_five_failures_lock_the_name_and_the_lock_doubles(monkeypatch):
     assert "sam" not in auth._FAILS, "a success must reset the count"
 
 
+def test_guesses_sent_at_once_cannot_outrun_the_lock():
+    """40 parallel wrong passwords were all checked on 2026-12-29: each read
+    the lock before any had been counted."""
+    import threading
+    auth.signup("sam", "longenough")
+    kinds, gate = [], threading.Barrier(40)
+
+    def guess():
+        gate.wait()
+        try:
+            auth.login("sam", "wrongwrong")
+        except auth.AuthError as e:
+            kinds.append(e.kind)
+    ts = [threading.Thread(target=guess) for _ in range(40)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert (kinds.count("denied"), kinds.count("throttled")) == (auth.FREE_TRIES, 35)
+
+
 # ------------------------------------------------------------------ sessions
 
 def test_a_session_round_trips_and_a_tampered_one_does_not():
@@ -226,3 +245,38 @@ def test_cli_sets_a_password_from_a_pipe_and_marks_admin(pod):
     assert "now an admin" in run("admin", "chris").stdout
     assert auth.login("chris", "longenough") == ("chris", 1, True)
     assert "[admin]" in run("list").stdout
+
+
+# ------------------------------------------------- what a stranger can reach
+
+def test_the_api_schema_is_not_served():
+    """`/docs`, `/redoc` and `/openapi.json` are outside `/api/`, so the
+    session gate never covered them. The paths now fall to the page shell."""
+    from fastapi.testclient import TestClient
+    from web import app as webapp
+    c = TestClient(webapp.app)
+    assert webapp.app.openapi_url is None
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        body = c.get(path).text
+        assert "swagger" not in body.lower() and '"paths"' not in body, path
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+def test_a_signed_out_body_is_bounded(chunked):
+    """One 80 MB login took the process from 66 MB to 540 MB (2026-12-29).
+    Chunked too: that request sends no Content-Length to refuse it by."""
+    from fastapi.testclient import TestClient
+    from web import app as webapp
+    c = TestClient(webapp.app)
+    big = b'{"name":"sam","password":"' + b"a" * webapp.MAX_AUTH_BODY + b'"}'
+    r = c.post("/api/auth/login", headers={"content-type": "application/json"},
+               content=iter([big[:9000], big[9000:]]) if chunked else big)
+    assert r.status_code == 413, r.text
+    ok = c.post("/api/auth/login", json={"name": "sam", "password": "nope"})
+    assert ok.status_code == 401
+
+
+def test_the_arena_log_may_be_larger_than_any_other_body():
+    from decksmith import arenalog
+    from web import app as webapp
+    assert webapp.MAX_LOG_BODY > 2 * arenalog.MAX_UPLOAD_CHARS > webapp.MAX_BODY

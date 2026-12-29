@@ -622,8 +622,8 @@ def _meta(args):
               f"{s['from'][:10] if s['from'] else '?'} .. {s['to'][:10] if s['to'] else '?'}\n")
         rows = metagame.playrate(conn, fmt, zone, limit=20)
         win = {r["name"]: r["share"] for r in
-               metagame.playrate(conn, fmt, zone, limit=200, winners_only=True)}
-        print(f"  {'share':>6} {'winners':>8}  card                            copies")
+               metagame.playrate(conn, fmt, zone, limit=200, top8_only=True)}
+        print(f"  {'share':>6} {'top 8s':>8}  card                            copies")
         for r in rows:
             w = win.get(r["name"])
             delta = f"{w:7.1%}" if w is not None else "      -"
@@ -649,18 +649,17 @@ def _meta(args):
     if sub == "archetypes":
         from . import archetypes as A
         fmt = args[1] if len(args) > 1 else DEFAULT_FMT
-        # magic.gg publishes no results, so a Historic deck's wins are NULL,
-        # not zero; "0%" down the column would read as every archetype losing.
-        scored = conn.execute("""SELECT COUNT(*) FROM meta_deck d
-            JOIN meta_event e ON e.id = d.event_id
-            WHERE e.format = ? AND d.wins IS NOT NULL""", (fmt,)).fetchone()[0]
-        print(f"  {'share':>6} {'decks':>6} {'win%':>6}  archetype")
+        rates = metagame.top8_rates(conn, fmt)
+        print(f"  {'share':>6} {'decks':>6} {'top-8 win%':>11}  archetype")
         for r in A.breakdown(conn, fmt, limit=20):
-            wr = (f"{r['winning'] / r['decks']:6.0%}" if scored and r["decks"]
-                  else f"{'-':>6}")
+            t = rates.get(r["archetype"]) or {}
+            wr = (f"{t['rate']:6.0%} ±{t['margin'] * 100:<3.0f}"
+                  if t.get("rate") is not None else f"{'-':>11}")
             print(f"  {r['share']:6.1%} {r['decks']:>6} {wr} {MARK.get(r['kind'], ' ')}"
                   f" {r['archetype'][:42]}")
         print("\n  ~ colour fallback (similarity bucket)   ? unclassified")
+        print(f"  top-8 win%: Challenge knockout matches won, mirrors out; "
+              f"- under {metagame.MIN_TOP8_MATCHES} matches")
         return 0
 
     if sub == "verify":

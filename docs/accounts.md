@@ -115,7 +115,8 @@ sign-in page has to load); `/healthz` no longer lists who has an account.
 cross-site POST or DELETE, and the gate rejects a mutating request whose
 `Origin` does not match `Host`.
 
-**Login throttling** is in process memory, per name: five failures, then a 30s
+**Login throttling** is in process memory, per name, and counts a try before checking it, so
+guesses sent at once cannot outrun it: five failures, then a 30s
 lockout that doubles, capped at an hour (`429` with `retry_after`). It resets on
 a success and on a deploy, which is acceptable for a pod.
 

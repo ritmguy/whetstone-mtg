@@ -4,7 +4,7 @@
   import { tip } from '../lib/tip'
   import type { ShareRow } from '../lib/types'
   // Ranked magnitude, one series; length carries the value, rows direct-labelled.
-  let { rows, valueKey, labelKey, unit, rateKey = '', moveKey = '', since = '', onpick }: {
+  let { rows, valueKey, labelKey, unit, rateKey = '', marginKey = '', rateTip, moveKey = '', since = '', onpick }: {
     // Keys are STRING PROPS, so the compiler cannot see which field is
     // read -- `valueKey="decks"`. That is the one shape a type cannot catch
     // here; it needs a test. The row itself is still worth narrowing.
@@ -13,6 +13,11 @@
     // A second measured column (the field's win rate). Optional, because most
     // callers have one series and a header-less extra number is a riddle.
     rateKey?: string
+    // Its give-or-take, printed beside it: 50% ±4 and 54% ±6 are the same
+    // reading, and bare numbers say otherwise.
+    marginKey?: string
+    // What that number rests on ("347 of 696 matches"), on hover or focus.
+    rateTip?: (r: ShareRow) => string
     // Which way each row is moving (UI revamp M1 b): one hue for how BIG, and
     // the blue/amber direction pair for which WAY, from the trend -- the bar
     // stays one series. `since` names the month the move is counted from.
@@ -64,8 +69,8 @@
       <span class="amt">{(Number(r.share) * 100).toFixed(1)}%
         <small>{val(r).toLocaleString()} {unit}</small></span>
       {#if rateKey}
-        <span class="rate">{r[rateKey] == null ? '—'
-          : (Number(r[rateKey]) * 100).toFixed(0) + '%'}</span>
+        <span class="rate" use:tip={rateTip?.(r) ?? ''}>{r[rateKey] == null ? '—'
+          : (Number(r[rateKey]) * 100).toFixed(0) + '%'}{#if r[rateKey] != null && r[marginKey] != null}<small>&nbsp;±{(Number(r[marginKey]) * 100).toFixed(0)}</small>{/if}</span>
       {/if}
       {#if moveKey}
         {@const x = move(r)}

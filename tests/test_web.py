@@ -280,14 +280,16 @@ def test_sideboard_and_corpus_serialize():
     sb = client.get("/api/sideboard").json()
     assert {"field", "demand", "plan", "matchups",
             "trend", "staples", "formats"} <= sb.keys()
-    # Win rate is derived here because `winning` is a COUNT; a rate that came
-    # back above 1.0 would mean the count was being read as one.
-    assert all(0 <= f["win_rate"] <= 1 for f in sb["field"])
+    rated = [f for f in sb["field"] if f["top8_rate"] is not None]
+    assert rated and all(0 <= f["top8_rate"] <= 1 and f["top8_matches"] >= 100
+                         for f in rated)
+    assert all(f["top8_rate"] is None for f in sb["field"] if f["top8_matches"] < 100)
+    assert sb["top8_pool"] and any(c["top8_share"] for c in sb["staples"])
     # A field with no published results (Historic, magic.gg) rates nothing:
     # None, not 0% on every archetype, and one month moves nowhere (Stage B).
     hist = client.get("/api/sideboard?format=historic").json()
     if hist["field"]:
-        assert all(f["win_rate"] is None for f in hist["field"])
+        assert all(f["top8_rate"] is None for f in hist["field"])
         if len(hist["trend"]["months"]) == 1:
             assert all(f["change"] is None for f in hist["field"])
     assert "commander" not in sb["formats"], (

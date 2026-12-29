@@ -240,11 +240,67 @@ async def lifespan(_: FastAPI):
         stop.set()
 
 
-app = FastAPI(title="whetstone (decksmith)", lifespan=lifespan)
+# No `/docs`, `/redoc` or `/openapi.json`: they sit outside `/api/`, so the
+# session gate never saw them, and all three answered 200 to a signed-out
+# browser (2026-12-29). Nothing here reads them.
+app = FastAPI(title="whetstone (decksmith)", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(_Busy)
 
 COOKIE = "ws_session"
 _MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
+
+# The most bytes one request may send. A name and a password are the only
+# thing a signed-out request has to say; the longest signed-in one, short of
+# an Arena log, is an Ask transcript or a pasted list. The log route's own
+# limit is AL.MAX_UPLOAD_CHARS of text, and JSON doubles each quote and
+# backslash in it, so twice that lets its own, clearer refusal answer first.
+MAX_AUTH_BODY = 16 * 1024
+MAX_BODY = 4 * 1024 * 1024
+MAX_LOG_BODY = 2 * AL.MAX_UPLOAD_CHARS + 1024 * 1024
+
+
+class _BodyLimit:
+    """Refuses a request body past its route's limit.
+
+    There was none: one signed-out 80 MB POST to `/api/auth/login` took the
+    process from 66 MB to 540 MB (2026-12-29), because the whole body is read
+    and parsed before the route runs. `Content-Length` refuses the honest case
+    before a byte is read; the count covers a chunked body, which sends no
+    length. Raised as an HTTPException because FastAPI passes that through
+    from the body read and turns anything else into a 400.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        path = scope.get("path", "")
+        cap = (MAX_AUTH_BODY if path.startswith("/api/auth/")
+               else MAX_LOG_BODY if path == "/api/mtga/log" else MAX_BODY)
+        length = next((v for k, v in scope.get("headers", [])
+                       if k == b"content-length"), b"")
+        if length.isdigit() and int(length) > cap:
+            return await JSONResponse({"detail": "that is too much to send at once"},
+                                      status_code=413)(scope, receive, send)
+        seen = 0
+
+        async def counted():
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body") or b"")
+            if seen > cap:
+                raise HTTPException(413, "that is too much to send at once")
+            return message
+
+        return await self.app(scope, counted, send)
+
+
+# Added before `_SessionGate`, so it runs INSIDE it: a signed-out request to
+# anything but `/api/auth/` is a 401 before its size matters.
+app.add_middleware(_BodyLimit)
 
 
 class _SessionGate:
@@ -2336,14 +2392,8 @@ def api_sideboard(user: str = Depends(_me), format: str = Query("modern"),
     conn = _conn(user)
     colors = "".join(c for c in colors.upper() if c in "WUBRG") or "WUBRG"
 
-    # `breakdown` rather than `field_weights`: same rows, plus the count of
-    # decks with a winning record. Share answers "who will I face", win rate
-    # answers "who is beating people", and the second is why this is here.
-    #
-    # `winners_only=False` on purpose -- with it True, `share` still divides by
-    # the format's UNFILTERED total, so it reads as share-of-all-decks while
-    # claiming to be share-of-winners. The rate is derived instead, exactly as
-    # the CLI does it: `winning` is a COUNT, never a rate.
+    # Share answers "who will I face"; the top-8 rate answers "who is beating
+    # people", as far as MTGO publishes it (`metagame.top8_rates`).
     field = []
     # Which way each archetype is moving, for the field bars' direction mark
     # (UI revamp M1 b). `trend` already computes it -- first month to the last
@@ -2351,28 +2401,28 @@ def api_sideboard(user: str = Depends(_me), format: str = Query("modern"),
     # field lists fifteen. Read once more, wide; same names, same arithmetic.
     moves = {t["archetype"]: t["change"]
              for t in MG.trend(conn, fmt, 15)["rows"]}
-    # A format whose results were never published (Historic: one magic.gg
-    # event, all 109 decks NULL wins) has no winning records to rate, so the
-    # rate is None, not 0% down every row (`metagame.recorded`; Stage B).
-    scored = MG.recorded(conn, fmt)
-    for r in AR.breakdown(conn, fmt, 15, winners_only=False):
-        field.append(r | {"win_rate": r["winning"] / r["decks"]
-                          if r["decks"] and scored else None,
+    # None, never 0%, for an archetype with too few matches and for a whole
+    # format with none published (Historic: one magic.gg event, lists only).
+    rates = MG.top8_rates(conn, fmt)
+    for r in AR.breakdown(conn, fmt, 15):
+        t = rates.get(r["archetype"]) or {}
+        field.append(r | {"top8_rate": t.get("rate"), "top8_margin": t.get("margin"),
+                          "top8_matches": t.get("matches", 0), "top8_won": t.get("won", 0),
                           "change": moves.get(r["archetype"])})
 
     # Four months of ingest are otherwise visible only as a snapshot; this is
     # the one reading that says which way the format is moving.
     staples = MG.playrate(conn, fmt, zone="main", limit=20)
     # A wide limit, because these are looked up BY NAME: the top-20 by overall
-    # play rate are not the top-20 among winners, and a short list would leave
+    # play rate are not the top-20 among top 8s, and a short list would leave
     # holes in the column.
-    winners = MG.playrate(conn, fmt, zone="main", limit=400, winners_only=True)
-    wshare = {r["name"]: r["share"] for r in winners}
+    top8 = MG.playrate(conn, fmt, zone="main", limit=400, top8_only=True)
+    tshare = {r["name"]: r["share"] for r in top8}
     # `pool` rides on every row, so a third query for it was re-running the
-    # whole winners-only scan to read one integer -- 271ms of a 1.8s page.
-    wpool = winners[0]["pool"] if winners else 0
+    # whole second scan to read one integer -- 271ms of a 1.8s page.
+    tpool = top8[0]["pool"] if top8 else 0
     for r in staples:
-        r["win_share"] = wshare.get(r["name"])
+        r["top8_share"] = tshare.get(r["name"])
 
     # What the switcher may offer is what has actually been INGESTED, not the
     # format table: Pauper is a legal format and a dead page. Ingest Pioneer
@@ -2383,7 +2433,7 @@ def api_sideboard(user: str = Depends(_me), format: str = Query("modern"),
     return _j({"format": fmt, "colors": colors, "formats": ingested,
                "field": field,
                "trend": MG.trend(conn, fmt, 6),
-               "staples": staples, "winner_pool": wpool,
+               "staples": staples, "top8_pool": tpool,
                "demand": S.role_demand(conn, fmt),
                "plan": S.plan(conn, colors, fmt),
                "matchups": S.matchup_power(conn, fmt)})

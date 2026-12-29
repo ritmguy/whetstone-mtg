@@ -2654,7 +2654,7 @@ def card_costs(conn: sqlite3.Connection, fmt: str, oids) -> dict[str, tuple]:
 
 
 def _unit_prices(conn, oids) -> dict[str, float]:
-    """oracle_id -> its cheapest printing's price in the member's market, for
+    """oracle_id -> its cheapest playable printing's price in the member's market, for
     the cards that have one: the per-copy price `bill` and `_price` sum."""
     oids = sorted({o for o in oids if o})
     col = prices.market(conn).col
@@ -2662,8 +2662,9 @@ def _unit_prices(conn, oids) -> dict[str, float]:
     for i in range(0, len(oids), 900):
         chunk = oids[i:i + 900]
         out.update(conn.execute(
-            f"""SELECT oracle_id, MIN({col}) FROM corpus.printing
+            f"""SELECT oracle_id, MIN({col}) FROM corpus.printing pr
                  WHERE oracle_id IN ({','.join('?' * len(chunk))}) AND {col} > 0
+                   AND {prices.playable_sql('pr')}
                  GROUP BY oracle_id""", chunk).fetchall())
     return out
 

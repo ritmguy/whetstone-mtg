@@ -15,6 +15,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import prices
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = Path(os.environ.get("DECKSMITH_RAW", ROOT / "data" / "raw"))
 BULK_INDEX = "https://api.scryfall.com/bulk-data"
@@ -302,10 +304,22 @@ def _num(v):
         return None
 
 
+def _marked_unplayable(c: dict) -> bool:
+    """Whether Scryfall's own fields say this printing is not a playable copy.
+    Planes, schemes and vanguards are oversized by design and a stack of them
+    is how they are played; tokens never carry a deck's price."""
+    if c.get("layout") in ("planar", "scheme", "vanguard", "token",
+                           "double_faced_token", "emblem", "art_series", "front_card"):
+        return False
+    return (c.get("border_color") == "gold" or c.get("set_type") == "memorabilia"
+            or bool(c.get("oversized")))
+
+
 def ingest_printings(conn: sqlite3.Connection, path: Path) -> int:
     known = {r[0] for r in conn.execute("SELECT oracle_id FROM card")}
     rows: list[tuple] = []
     total = orphan = 0
+    unlisted: set[str] = set()
 
     for c in _iter_cards(path):
         oid = c.get("oracle_id")
@@ -313,6 +327,10 @@ def ingest_printings(conn: sqlite3.Connection, path: Path) -> int:
             # tokens, art series, and faces-only rows have no oracle entry
             orphan += 1
             continue
+        if (_marked_unplayable(c)
+                and prices.is_playable(c.get("set"), c.get("collector_number"))):
+            unlisted.add(f"{c.get('set')}/{c.get('collector_number')}"
+                         f" ({c.get('set_name')})")
         img = (c.get("image_uris") or {}).get("normal")
         if not img and c.get("card_faces"):
             img = (c["card_faces"][0].get("image_uris") or {}).get("normal")
@@ -343,6 +361,10 @@ def ingest_printings(conn: sqlite3.Connection, path: Path) -> int:
         conn.executemany(PRINT_UPSERT, rows)
         conn.commit()
     print(f"\r    {total:,} printings ({orphan} non-card rows skipped)")
+    if unlisted:
+        print(f"    WARNING: {len(unlisted)} printings Scryfall marks unplayable are"
+              f" priced as ordinary: {', '.join(sorted(unlisted)[:5])}."
+              " Add their set to prices.UNPLAYABLE_SETS")
     return total
 
 

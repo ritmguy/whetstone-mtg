@@ -373,8 +373,8 @@ button.navlink:disabled{opacity:.45;cursor:default}
 /* A second measured column: share is who you'll face, win rate is who is
    beating people. Two numbers side by side need naming, hence .sharehead. */
 /* The amount prints its unit ("1,737 decks", "57,752 slots" -- 18 characters
-   of 13px mono beside the share), and the rate column carries "WINNING
-   RECORDS", 15 caps at .1em tracking (~7.2rem), which wrapped over a 4rem
+   of 13px mono beside the share), and the rate column carries "TOP-8
+   MATCHES WON", 17 caps at .1em tracking (~7.2rem), which wrapped over a 4rem
    column of two-digit percentages (first-look L14). */
 .share.rated{grid-template-columns:11rem 1fr 10rem 9rem}
 .share .rate{font:500 var(--t-xs)/1 "IBM Plex Mono",monospace;text-align:right;
@@ -389,7 +389,7 @@ button.navlink:disabled{opacity:.45;cursor:default}
   /* The only label a phone gets once `.sharehead` hides. It said "win rate"
      after the desktop header was renamed, because every player read 45% as
      "loses more than half" (5a finding 23; first-look B2). */
-  .share .rate::before{content:"winning records ";color:var(--ink-2);font-size:var(--t-xs);
+  .share .rate::before{content:"top-8 matches won ";color:var(--ink-2);font-size:var(--t-xs);
     letter-spacing:.06em;text-transform:uppercase;font-family:"Alegreya Sans",sans-serif}
   .sharehead{display:none}}
 

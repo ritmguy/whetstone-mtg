@@ -34,10 +34,13 @@ Other tabs don't show it.
 
 ## The field
 
-"Who you'll sit across from." A sentence first names the biggest archetypes. Then each archetype with its **share** of all decks, how many decks that is, like **1,737 decks**, and **winning records**: the share of that archetype's decks that finished with more wins than losses. That counts decks, not games. Many big events, like Challenges, publish only each player's placing, not their record, and those decks count as not winning, so read this column loosely.
+"Who you'll sit across from." A sentence first names the biggest archetypes. Then each archetype with its **share** of all decks, how many decks that is, like **1,737 decks**, and **top-8 matches won**: how often that archetype won in the knockout rounds of MTGO Challenges, like **54% ±6**.
 
+- Those knockout rounds are the only matches MTGO publishes. So the number says how a deck does against others that made a top 8, not against everyone. Matches against the same archetype are left out.
+- **±** is the give-or-take. If two decks' ranges overlap, like 50% ±4 and 54% ±6, you can't say which is better. Hover over the number, or tap it, to see how many matches it rests on.
+- **—** means fewer than 100 matches, which is too few to say.
 - The last column, like **since May**, says which way the archetype is moving: **▲** amber for growing, **▼** blue for shrinking, in percentage points, the same change as the table below. A stronger colour is a bigger move. **·** means it held level.
-- Historic has no match results yet, so the **winning records** and **since May** columns don't show there. Its field is one event's decklists, so it shows who you'll face but not who is winning.
+- Historic has no match results yet, so the **top-8 matches won** and **since May** columns don't show there. Its field is one event's decklists, so it shows who you'll face but not who is winning.
 
 - Decks that matched no archetype are grouped by colour as Unknown, marked with a ?. Colour is all they have in common.
 - The shares add up to less than 100%, because only the top archetypes are listed.
@@ -70,7 +73,7 @@ The most-played non-land maindeck cards:
 
 - **copies** — the average number of copies in decks that run it.
 - **share** — how many decks run it.
-- **in winning decks** — the same share, among decks with a strictly winning record. Compare it with the share beside it. A 3-3 finish doesn't count, and neither does a deck from an event that published only placings. On Historic it reads **—**, because there are no results.
+- **in top 8s** — the same share, among decks that finished a Challenge in the top 8. Compare it with the share beside it, which counts every published deck, Leagues included. It doesn't show on Historic, because there are no results.
 
 Tap a card's name to see the card.
 

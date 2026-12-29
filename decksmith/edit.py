@@ -437,7 +437,7 @@ def printings(conn: sqlite3.Connection, oracle_ids: list[str]) -> dict:
     is populated, so the collection knows which version is in the box. Show
     that one; a player recognises their own card.
 
-    Falling back to the newest non-promo with an image, which is deterministic
+    Falling back to the newest playable non-promo with an image, which is deterministic
     and is roughly what Scryfall itself treats as a card's default face.
     """
     if not oracle_ids:
@@ -455,9 +455,9 @@ def printings(conn: sqlite3.Connection, oracle_ids: list[str]) -> dict:
             f"""SELECT oracle_id, scryfall_id, set_code, set_name,
                        collector_number, rarity, released_at, image_normal,
                        {col} AS price, is_promo
-                FROM corpus.printing
+                FROM corpus.printing pr
                 WHERE oracle_id IN ({marks}) AND image_normal IS NOT NULL
-                ORDER BY is_promo, released_at DESC""", oracle_ids):
+                ORDER BY {prices.playable_sql('pr')} DESC, is_promo, released_at DESC""", oracle_ids):
         oid = r["oracle_id"]
         # First row per oracle_id wins the fallback; an owned printing overrides.
         if oid not in out or r["scryfall_id"] == owned.get(oid):

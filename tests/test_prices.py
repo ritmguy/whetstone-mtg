@@ -5,7 +5,10 @@ price in one market, TCGplayer dollars or Cardmarket euros, and nothing but
 Members here live in their own empty directory, so no copied real member
 takes part and nobody's stored choice is changed.
 """
+import gzip
+import json
 import re
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -124,6 +127,85 @@ def test_brew_tells_the_model_whose_prices_it_is_reading(pod):
     prices.choose(sam, "eur")
     assert brew.openers(sam, 1)[0].endswith("€50")
     assert EUR.describe() == "Cardmarket's, in euros (EUR)"
+
+
+def _printing(conn, oid, sid, set_code, number, usd, day="2020-01-01"):
+    conn.execute("INSERT INTO printing (scryfall_id, oracle_id, set_code, collector_number,"
+                 " price_usd, image_normal, is_promo, released_at) VALUES (?,?,?,?,?,'x',0,?)",
+                 (sid, oid, set_code, number, usd, day))
+
+
+def test_the_cheapest_price_is_never_a_copy_you_cannot_play():
+    """Eternal Witness read $1.13, a gold-bordered 2004 World Championship
+    deck, where the cheapest playable copy was $1.59 (2026-12-29)."""
+    c = sqlite3.connect(":memory:")
+    c.executescript((ROOT / "sql" / "schema.sql").read_text())
+    c.executemany("INSERT INTO card (oracle_id, name) VALUES (?,?)",
+                  [("w", "Witness"), ("j", "Jet"), ("e", "Emrakul"), ("n", "No set")])
+    _printing(c, "w", "w1", "wc04", "jn86", 1.13)
+    _printing(c, "w", "w2", "c15", "183", 1.59)
+    _printing(c, "j", "j1", "ced", "262", 599.0)
+    _printing(c, "e", "e1", "p10", "4★", 9.05)
+    _printing(c, "e", "e2", "p10", "4", 21.53)
+    _printing(c, "n", "n1", None, None, 2.0)
+    got = {o: c.execute(f"SELECT {prices.cheapest_sql(USD, '?', 'printing')}", (o,)).fetchone()[0]
+           for o in "wjen"}
+    assert got == {"w": 1.59, "j": None, "e": 21.53, "n": 2.0}
+
+
+def test_brew_and_the_lists_price_a_souvenir_card_the_same(pod):
+    """`_unit_prices` spells its own MIN; it had the same fault on its own."""
+    sam = _member("sam")
+    oid = sam.execute("SELECT oracle_id FROM corpus.card WHERE name='Eternal Witness'"
+                      " AND retired_at IS NULL").fetchone()[0]
+    want = sam.execute("SELECT MIN(price_usd) FROM corpus.printing WHERE oracle_id=? AND"
+                       " price_usd > 0 AND set_code NOT LIKE 'wc0_'", (oid,)).fetchone()[0]
+    assert brew._unit_prices(sam, [oid]) == {oid: want}
+    assert sam.execute(f"SELECT {prices.cheapest_sql(USD, '?')}", (oid,)).fetchone()[0] == want
+
+
+def test_the_card_shown_is_a_playable_printing(pod):
+    """The newest printing of a dual land is 30th Anniversary's."""
+    from decksmith import edit
+    sam = _member("sam")
+    oids = [r[0] for r in sam.execute(
+        "SELECT DISTINCT oracle_id FROM corpus.printing WHERE set_code='30a' LIMIT 40")]
+    playable = {r[0] for r in sam.execute(
+        "SELECT DISTINCT oracle_id FROM corpus.printing pr WHERE image_normal IS NOT NULL"
+        f" AND {prices.playable_sql('pr')}")}
+    shown = edit.printings(sam, oids)
+    bad = [o for o, p in shown.items() if o in playable
+           and not prices.is_playable(p["set_code"], p["collector_number"])]
+    assert oids and not bad
+
+
+@pytest.mark.parametrize("card,want", [
+    ({"border_color": "gold", "set_type": "memorabilia"}, True),
+    ({"border_color": "black", "set_type": "memorabilia"}, True),
+    ({"border_color": "black", "set_type": "promo", "oversized": True}, True),
+    ({"border_color": "black", "set_type": "planechase", "oversized": True, "layout": "planar"}, False),
+    ({"border_color": "black", "set_type": "expansion"}, False),
+])
+def test_the_ingest_knows_a_souvenir_by_scryfalls_own_fields(card, want):
+    from decksmith.scryfall import _marked_unplayable
+    assert _marked_unplayable(card) is want
+
+
+def test_the_ingest_names_a_souvenir_set_the_list_is_missing(tmp_path, capsys):
+    from decksmith import scryfall
+    c = sqlite3.connect(tmp_path / "c.sqlite")
+    c.executescript((ROOT / "sql" / "schema.sql").read_text())
+    db.apply_migrations(c)
+    c.execute("INSERT INTO card (oracle_id, name) VALUES ('w', 'Witness')")
+    rows = [{"id": s, "oracle_id": "w", "name": "Witness", "set": s, "set_name": s.upper(),
+             "collector_number": "1", "border_color": "gold", "set_type": "memorabilia"}
+            for s in ("wc04", "wc30")]
+    dump = tmp_path / "d.jsonl.gz"
+    with gzip.open(dump, "wt") as f:
+        f.write("\n".join(json.dumps(r) for r in rows))
+    scryfall.ingest_printings(c, dump)
+    out = capsys.readouterr().out
+    assert "wc30/1 (WC30)" in out and "wc04" not in out
 
 
 # ------------------------------------------- one owner, on the source

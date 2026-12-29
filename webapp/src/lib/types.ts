@@ -353,11 +353,14 @@ export type FieldRow = {
   kind: string
   decks: number
   share: number
-  winning: number
-  /** `winning / decks`, or null on a field whose results were never
-   *  published (Historic: magic.gg lists carry no records), where 0% would
-   *  read as every archetype losing (brew-merge Stage B). */
-  win_rate: number | null
+  /** Challenge top-8 matches won, mirrors left out (`metagame.top8_rates`).
+   *  Null under 100 matches, and on a field with no results (Historic), where
+   *  0% would read as every archetype losing. `top8_margin` is the 95%
+   *  half-width, on the same 0-1 scale. */
+  top8_rate: number | null
+  top8_margin: number | null
+  top8_matches: number
+  top8_won: number
   /** Share in the last complete month minus the first (as `TrendRow.change`);
    *  null where the archetype has no monthly series, or the field has one
    *  month (nothing to move from). */
@@ -385,7 +388,7 @@ export type Staple = {
   pool: number
   /** Written onto the row by `/api/sideboard`; see the cache note in
    *  `metagame.mainboard` about why the cached rows are copied first. */
-  win_share: number
+  top8_share: number | null
 }
 
 export type RoleDemand = { role: string; slots: number; share: number }
@@ -404,7 +407,7 @@ export type SideboardPayload = {
   field: FieldRow[]
   trend: { format: string; months: TrendMonth[]; rows: TrendRow[] }
   staples: Staple[]
-  winner_pool: number
+  top8_pool: number
   demand: { format: string; slots: number; annotated: number; coverage: number
             roles: RoleDemand[] }
   plan: { colors: string; format: string; coverage: number; groups: PlanGroup[] }

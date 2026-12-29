@@ -316,18 +316,25 @@ def _deck_pool(conn: sqlite3.Connection, fmt: str, winners_only: bool):
 _PLAYRATE_CACHE: dict = {}
 
 
+# A deck that finished a Challenge 1st to 8th, by its published placing. It
+# replaced `wins > losses` on 2026-12-29: a Challenge publishes "1st Place" and
+# no record, so 13,037 of 21,134 Modern decks had NULL wins and counted as not
+# winning, and "in winning decks" meant "in 5-0 League decks".
+_TOP8 = "d.result LIKE '% Place' AND CAST(d.result AS INTEGER) BETWEEN 1 AND 8"
+
+
 def playrate(conn: sqlite3.Connection, fmt: str, zone: str = "side",
-             limit: int = 20, winners_only: bool = False,
+             limit: int = 20, top8_only: bool = False,
              exclude_lands: bool = True) -> list[dict]:
     """Cards by share of decks running them, with average copies.
 
     Share matters more than raw count: "in 46% of decks" is a metagame fact,
     "appeared 1,700 times" is an artefact of how many events were ingested.
     """
-    ck = (fmt, zone, limit, winners_only, exclude_lands, db.corpus_epoch(conn))
+    ck = (fmt, zone, limit, top8_only, exclude_lands, db.corpus_epoch(conn))
     if ck in _PLAYRATE_CACHE:
         # Fresh row dicts, not the cached ones. `/api/sideboard` writes
-        # `win_share` onto every returned row, which would otherwise be a write
+        # `top8_share` onto every returned row, which would otherwise be a write
         # into the cache -- harmless while the value is the same each time, and
         # a silent cross-request leak the moment it is not. A caller should not
         # have to know it is holding shared state.
@@ -337,8 +344,7 @@ def playrate(conn: sqlite3.Connection, fmt: str, zone: str = "side",
     # against SQLite's ceiling of 32,766. Same fix `_field_baselines` needed,
     # and here it is also 3x faster, because the planner can use the event
     # index instead of matching a 13k-element list per row.
-    win = (" AND d.wins IS NOT NULL AND d.wins > COALESCE(d.losses, 0)"
-           if winners_only else "")
+    win = f" AND {_TOP8}" if top8_only else ""
     n = conn.execute(f"""SELECT COUNT(*) FROM meta_deck d
         JOIN meta_event e ON e.id = d.event_id
         WHERE e.format = ?{win}""", (fmt,)).fetchone()[0]
@@ -451,6 +457,58 @@ def trend(conn: sqlite3.Connection, fmt: str,
             "months": [{"month": m, "decks": n, "partial": m == now}
                        for m, n in months],
             "rows": out}
+
+
+# Below this many matches an archetype gets no win rate. At 100 the margin is
+# already about 10 points either way; it is also the count `matchup_power`
+# asks of a pairing. On 2026-12-29 it kept 15 of the 15 Modern archetypes the
+# Sideboard page lists, and 12 of Standard's 15.
+MIN_TOP8_MATCHES = 100
+
+
+def top8_rates(conn: sqlite3.Connection, fmt: str) -> dict[str, dict]:
+    """{archetype: {matches, won, rate, margin}} from Challenge top 8s.
+
+    The one real win rate MTGO's data holds. It publishes a Challenge's
+    knockout rounds and nothing before them (2,868 Modern matches over 410
+    events: seven each), so this is how an archetype does against the other
+    decks that made a top 8, not against the field, and a caller must say so.
+
+    It replaced "winning records" (decks with more wins than losses over all
+    decks) on 2026-12-29. That column tracked how much of an archetype was
+    published by Leagues, whose lists are all 5-0: Eldrazi read 37.9% beside
+    a League share of 38.4%. `meta_standing` does not save it either, since
+    every published Challenge deck is a top 32 and all come out near 90%.
+
+    Mirrors are left out: they are 50% by construction. `margin` is the 95%
+    half-width. `rate` and `margin` are None below `MIN_TOP8_MATCHES`. A
+    player with two decks in one event is skipped, not guessed at.
+    """
+    decks: dict[tuple, str | None] = {}
+    for ev, player, arch in conn.execute("""
+            SELECT d.event_id, d.player, d.archetype FROM meta_deck d
+            JOIN meta_event e ON e.id = d.event_id
+            WHERE e.format = ? AND d.event_id IN (SELECT event_id FROM meta_match)""",
+            (fmt,)):
+        decks[ev, player] = None if (ev, player) in decks else arch
+    tally: dict[str, list[int]] = {}
+    for ev, p1, p2, winner in conn.execute("""
+            SELECT m.event_id, m.player1, m.player2, m.winner FROM meta_match m
+            JOIN meta_event e ON e.id = m.event_id
+            WHERE e.format = ? AND m.winner IS NOT NULL""", (fmt,)):
+        a, b = decks.get((ev, p1)), decks.get((ev, p2))
+        if not a or not b or a == b or winner not in (p1, p2):
+            continue
+        for arch, player in ((a, p1), (b, p2)):
+            t = tally.setdefault(arch, [0, 0])
+            t[0] += 1
+            t[1] += winner == player
+    out = {}
+    for arch, (n, won) in tally.items():
+        p, enough = won / n, n >= MIN_TOP8_MATCHES
+        out[arch] = {"matches": n, "won": won, "rate": p if enough else None,
+                     "margin": 1.96 * (p * (1 - p) / n) ** 0.5 if enough else None}
+    return out
 
 
 def recorded(conn: sqlite3.Connection, fmt: str) -> bool:

@@ -97,7 +97,7 @@ def test_no_cache_is_still_keyed_on_a_bare_count(tmp_path):
     for f in ("role_budget.py", "audit.py", "metagame.py", "sideboard.py"):
         src = (root / f).read_text()
         for marker in ('key = (source, ver, conn.execute(',
-                       'ck = (fmt, zone, limit, winners_only, exclude_lands,\n          conn.execute(',
+                       'ck = (fmt, zone, limit, top8_only, exclude_lands,\n          conn.execute(',
                        'key = conn.execute("SELECT COUNT(*) FROM card")'):
             if marker in src:
                 bad.append(f"{f}: {marker[:40]}")

@@ -193,11 +193,12 @@ one rotted to "tutors 0–5" against a live 0–4. Its 814 and 812 (clearing the
 payload for every member; the switcher lists formats actually ingested (Pauper would be dead):
 
 - **the field:** top 15 archetypes by share of *every* deck, `?` for unmatched buckets, and
-  "winning records", the share of that archetype's decks with more wins than losses;
+  "top-8 matches won" (`metagame.top8_rates`): Challenge knockout matches, mirrors out, with
+  its 95% margin, and nothing under 100 matches;
 - **the trend:** the six biggest archetypes' share of classified decks per month, with deck
   counts. The current month is `partial` and excluded from `change`: on 2026-09-04, 257
   September decks against ~3,100 for a full month had printed a "-9.3";
-- **staples** (maindeck play rate, lands excluded, strictly-winning column), **role demand**
+- **staples** (maindeck play rate, lands excluded, with the share among Challenge top-8 decks), **role demand**
   (share of *annotated* sideboard slots, copies-weighted, coverage shown), and **cards you
   could run** (by role, castable in chosen colours: a reading, not a built sideboard);
 - **no matchup win rates** while the largest pairing has under 100 matches
@@ -299,11 +300,11 @@ in its own `try`. A baseline also carries its
   moment Archidekt `[Maybeboard]` tags started landing cards in `maybe`: reproduced with three
   off-colour cards there, it gave a false `COLOR_IDENTITY` error, identity pips BG → BGUW, 12
   off-identity combo picks and a bracket jump 1 → 3.
-- **"Winning records" on Sideboard measures League share, not winning** (found 2026-11-06).
-  `metagame._parse_result` reads "5-0" but not "1st Place", so every Challenge deck has NULL
-  wins and counts as not winning: 11,548 of 19,167 Modern decks on 2026-11-20. The staples
-  table's strictly-winning column has the same cause. The head-to-head rate from `meta_match`
-  is what it wants to be.
+- ~~"Winning records" on Sideboard measures League share, not winning~~ **replaced 2026-12-29.**
+  A Challenge publishes "1st Place" and no record, so 13,037 of 21,134 Modern decks had NULL
+  wins and counted as not winning. The column is now the match win rate in Challenge top 8s, and
+  the staples column the share among top-8 decks. **What is left:** MTGO publishes only the
+  knockout rounds (seven matches an event), so it compares decks that already made a top 8.
 - **Sample bias does not shrink with n:** Archidekt users who saved a deck one week (only the
   finished ~half); a field leaning toward winners. **Bracket 5 is undetectable** (WotC defines
   it by intent), though declared-5 decks separate on stats (medians of 16 game changers and 9

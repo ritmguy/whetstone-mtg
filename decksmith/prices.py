@@ -117,15 +117,63 @@ def choose(conn: sqlite3.Connection, key: str) -> Market:
     return m
 
 
+# Printings no tournament and few tables accept as the card: gold-bordered
+# World Championship and Pro Tour decks, the square-cornered Collectors'
+# Editions, 30th Anniversary's own back, oversized display cards. Until
+# 2026-12-29 `MIN` took them like any other, so Eternal Witness cost $1.13 (a
+# gold-bordered 2004 deck) where the cheapest playable copy was $1.59, and
+# Gaea's Cradle $311 against $1,724. In the 2026-12-10 dump that was 233
+# cards in dollars and 274 in euros, plus the 11 below.
+#
+# Scryfall's per-printing `legalities` cannot say this: it is the CARD's, and
+# calls a gold-bordered Island legal. `set_type` memorabilia, a gold border
+# and `oversized` can. They are a list here rather than a column because
+# migrations only run with an ingest, and a price query naming a column that
+# arrives overnight fails on every page until then. `ingest printings` checks
+# each dump against `is_playable` and names any set this list is missing.
+UNPLAYABLE_SETS = (
+    "30a", "ced", "cei", "ptc",
+    "wc97", "wc98", "wc99", "wc00", "wc01", "wc02", "wc03", "wc04",
+    "o90p", "oafc", "oafr", "oc13", "oc14", "oc15", "oc16", "oc17", "oc18",
+    "oc19", "oc20", "oc21", "ocm1", "ocmd", "olep", "olgc", "omic", "ovnt",
+    "ovoc", "pcel", "pcmd", "phel", "pmic", "ppc1", "tbth", "tdag", "tfth",
+    "thp1", "thp2", "thp3", "xana",
+)
+# Oversized cards inside sets that are otherwise ordinary: `set/number`.
+OVERSIZED = (
+    "p09/60", "p09/131", "p09/146", "p09/178", "p10/4★", "p10/35", "p10/76",
+    "p10/223", "p11/8", "p11/96", "tclb/0",
+)
+
+
+def is_playable(set_code: str | None, number: str | None) -> bool:
+    return (set_code not in UNPLAYABLE_SETS
+            and f"{set_code}/{number}" not in OVERSIZED)
+
+
+def playable_sql(alias: str) -> str:
+    """`is_playable` as an SQL condition on a `printing` row. The COALESCEs
+    keep a row with no set on record: unknown is not unplayable. Every value
+    is a constant from this module, so there is nothing to bind."""
+    def q(vals):
+        return ",".join(f"'{v}'" for v in vals)
+    return (f"(COALESCE({alias}.set_code, '') NOT IN ({q(UNPLAYABLE_SETS)})"
+            f" AND COALESCE({alias}.set_code || '/' || {alias}.collector_number, '')"
+            f" NOT IN ({q(OVERSIZED)}))")
+
+
 def cheapest_sql(m: Market, oid: str, table: str = "corpus.printing",
                  alias: str = "pr") -> str:
-    """The cheapest printing's price in market `m`, as a scalar subquery on
-    `oid` (an SQL expression). `> 0` is the one filter: the code said `> 0` at
+    """The cheapest PLAYABLE printing's price in market `m`, as a scalar
+    subquery on `oid` (an SQL expression). A card whose only priced printing
+    is unplayable has no price: "no price" is true and $599 for a Mox Jet
+    nobody can sleeve is not. `> 0`: the code said `> 0` at
     some sites and `IS NOT NULL` at others, and on 2026-12-10 no printing held
     a price of exactly 0 in either market, so they were the same rule spelled
     twice. `m.col` comes from `MARKETS`, never from a request."""
     return (f"(SELECT MIN({alias}.{m.col}) FROM {table} {alias}"
-            f" WHERE {alias}.oracle_id = {oid} AND {alias}.{m.col} > 0)")
+            f" WHERE {alias}.oracle_id = {oid} AND {alias}.{m.col} > 0"
+            f" AND {playable_sql(alias)})")
 
 
 def carried(d: dict | None) -> Market:

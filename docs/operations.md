@@ -48,6 +48,18 @@ docker compose logs web --tail 20
 bakes in the built UI, so a frontend change is invisible until the image is
 rebuilt.
 
+**Security updates need a different build.** Docker reuses the cached system
+layers, so the command above never picks up a Debian or Python fix. Once a
+month or so:
+
+```sh
+docker compose build --pull --no-cache web
+docker compose up -d web cron
+```
+
+On 2026-12-29 an image built 13 days earlier was missing fixes for OpenSSL,
+glibc, zstd and shadow, all already published.
+
 ## What refreshes, and when
 
 `crontab` is the schedule, on `America/New_York`. In short:

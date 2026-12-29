@@ -241,21 +241,26 @@ _FAILS_LOCK = threading.Lock()
 FREE_TRIES = 5
 
 
-def _throttled(name: str) -> int:
-    with _FAILS_LOCK:
-        _, until = _FAILS.get(name, (0, 0.0))
-    left = int(until - _clock() + 0.999)
-    return left if left > 0 else 0
+def _claim_try(name: str) -> int:
+    """Take one try at `name`: 0 if it may go ahead, else the seconds to wait.
 
-
-def _failed(name: str) -> None:
+    The try is counted as a failure HERE, before the password is checked, and
+    `_succeeded` takes it back. Checking the lock first and counting after the
+    ~50ms of scrypt left a gap: 40 wrong passwords sent at once all read "not
+    locked" and all 40 were checked (2026-12-29). One lock over both halves
+    lets five through."""
     with _FAILS_LOCK:
-        count, _ = _FAILS.get(name, (0, 0.0))
+        now = _clock()
+        count, until = _FAILS.get(name, (0, 0.0))
+        left = int(until - now + 0.999)
+        if left > 0:
+            return left
         count += 1
         until = 0.0
         if count >= FREE_TRIES:
-            until = _clock() + min(30 * 2 ** (count - FREE_TRIES), 3600)
+            until = now + min(30 * 2 ** (count - FREE_TRIES), 3600)
         _FAILS[name] = (count, until)
+    return 0
 
 
 def _succeeded(name: str) -> None:
@@ -315,7 +320,7 @@ def login(name: str, password: str) -> tuple[str, int, bool]:
     it": `chris` predates passwords, and that rule would hand his decks to
     whoever typed his name first."""
     name = normalise(name)
-    wait = _throttled(name)
+    wait = _claim_try(name)
     if wait:
         # No number in the message: `retry_after` carries it, and the page says
         # "try again in Ns" from that -- a number here printed it twice.
@@ -323,13 +328,11 @@ def login(name: str, password: str) -> tuple[str, int, bool]:
     conn = _open(name)
     if conn is None:
         verify_password(password or "", _DUMMY)
-        _failed(name)
         raise AuthError("denied", DENIED)
     try:
         if not verify_password(password or "", _meta(conn, "password_hash")):
             if not has_password(conn):
                 verify_password(password or "", _DUMMY)
-            _failed(name)
             raise AuthError("denied", DENIED)
         _succeeded(name)
         return name, epoch(conn), is_admin(conn)

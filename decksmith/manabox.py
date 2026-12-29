@@ -27,6 +27,7 @@ conversation by deck id (see that function for the session it cost).
 from __future__ import annotations
 
 import csv
+import io
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -49,64 +50,157 @@ def _f(v: str | None):
         return None
 
 
+# What other collection apps call the columns ManaBox names. The match is on
+# the lowercased header; the first present wins.
+_COLS = {
+    "name": ("name", "card name", "card"),
+    "quantity": ("quantity", "count", "qty", "amount"),
+    "id": ("scryfall id", "scryfall_id", "scryfallid"),
+    "finish": ("foil", "finish", "printing"),
+    "condition": ("condition",), "language": ("language",),
+    "price": ("purchase price", "price bought"),
+    "currency": ("purchase price currency",),
+    "binder": ("binder name",), "binder_type": ("binder type",),
+    "misprint": ("misprint",), "altered": ("altered", "alter"),
+}
+
+
+class NotACollection(ValueError):
+    """The file has no card names, or no card the corpus knows. Raised rather
+    than read as an empty collection: the web import REPLACES (card-pool D2),
+    and replacing with nothing is deleting."""
+
+
+def read(conn: sqlite3.Connection, fh) -> tuple[list[tuple], dict, list[str]]:
+    """Rows of a CSV as (columns for `collection_item`), the counts, and the
+    names nothing matched. Writes nothing, so the web can preview (D2)."""
+    idx = names.index(conn)
+    stats = {"rows": 0, "cards": 0, "matched_id": 0, "matched_name": 0,
+             "not_playable": 0, "unmatched": 0}
+    unmatched: list[str] = []
+    items: list[tuple] = []
+    reader = csv.DictReader(fh)
+    heads = {(h or "").strip().lower(): h for h in (reader.fieldnames or [])}
+    col = {k: next((heads[n] for n in ns if n in heads), None) for k, ns in _COLS.items()}
+    if not col["name"] and not col["id"]:
+        raise NotACollection("That file has no column of card names.")
+
+    rows = list(reader)
+    # scryfall_id -> (oracle_id, playable); a name fallback for rows that miss.
+    # Only the file's own ids: mapping every printing took 1.3-4.9s for a
+    # four-row file (2026-12-29), and the web asks twice, to preview and import.
+    p2o: dict[str, tuple[str, bool]] = {}
+    ids = sorted({(r.get(col["id"]) or "").strip() for r in rows} - {""}) if col["id"] else []
+    for i in range(0, len(ids), 900):
+        some = ids[i:i + 900]
+        for sid, oid, layout in conn.execute(
+                f"""SELECT p.scryfall_id, p.oracle_id, c.layout FROM printing p
+                    JOIN card c ON c.oracle_id = p.oracle_id
+                    WHERE p.scryfall_id IN ({",".join("?" * len(some))})""", some):
+            p2o[sid] = (oid, layout not in _NOT_PLAYABLE)
+
+    for r in rows:
+        def at(k):
+            return (r.get(col[k]) or "").strip() if col[k] else ""
+        name, sid = at("name"), at("id")
+        if not name and not sid:
+            continue
+        stats["rows"] += 1
+        try:
+            qty = int(float(at("quantity") or 1))
+        except ValueError:
+            qty = 1
+        if qty < 1:
+            continue                        # a wanted card, or one traded away
+        oid, playable = p2o.get(sid, (None, True))
+        if oid and not playable:
+            stats["not_playable"] += 1
+            unmatched.append(name)
+            continue
+        if oid:
+            stats["matched_id"] += 1
+        else:
+            # Split cards export as one face; the resolver reads faces.
+            oid = names.resolve_in(idx, name)
+            if oid:
+                stats["matched_name"] += 1
+            else:
+                stats["unmatched"] += 1
+                unmatched.append(name)
+                continue
+        items.append((sid or None, oid, qty,
+                      FINISH.get(at("finish").lower(), at("finish") or None),
+                      at("condition") or None, at("language") or None,
+                      _f(at("price")), at("currency") or None,
+                      at("binder") or None, at("binder_type") or None,
+                      _b(at("misprint")), _b(at("altered"))))
+        stats["cards"] += qty
+    return items, stats, unmatched
+
+
+def _insert(conn: sqlite3.Connection, items: list[tuple], batch: str, now: str) -> None:
+    conn.executemany("""
+        INSERT INTO collection_item (scryfall_id, oracle_id, quantity,
+          finish, condition, language, purchase_price, purchase_currency,
+          binder_name, binder_type, is_misprint, is_altered, source,
+          import_batch, imported_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        [(*it, "manabox", batch, now) for it in items])
+
+
+def _held(rows) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for oid, n in rows:
+        out[oid] = out.get(oid, 0) + n
+    return out
+
+
+def replace_collection(conn: sqlite3.Connection, text: str, write: bool) -> dict:
+    """What importing `text` changes, and with `write`, the import.
+
+    It REPLACES the collection (card-pool D2): an export is the whole box, and
+    `import_csv` adding to what was there doubled every count the second time
+    it ran. `decks` stay as they are. All or nothing, in one transaction.
+    """
+    items, stats, unmatched = read(conn, io.StringIO(text.lstrip("\ufeff"), newline=""))
+    if not items:
+        raise NotACollection("None of the cards in that file were recognised.")
+    before = _held(conn.execute("SELECT oracle_id, quantity FROM main.collection_item"
+                                " WHERE oracle_id IS NOT NULL"))
+    after = _held((it[1], it[2]) for it in items)
+    gone = [o for o in before if o not in after]
+    marks = ",".join("?" * min(len(gone), 900))
+    lost = [r[0] for r in conn.execute(
+        f"SELECT name FROM card WHERE oracle_id IN ({marks}) ORDER BY edhrec_rank IS NULL,"
+        " edhrec_rank LIMIT 12", gone[:900])] if gone else []
+    out = {"copies": stats["cards"], "cards": len(after),
+           "copies_before": sum(before.values()), "cards_before": len(before),
+           "new": sum(1 for o in after if o not in before), "gone": len(gone),
+           "gone_names": lost,
+           "changed": sum(1 for o, n in after.items() if o in before and before[o] != n),
+           "unmatched": len(unmatched), "unmatched_names": unmatched[:20],
+           "written": write}
+    if write:
+        with conn:
+            conn.execute("DELETE FROM main.collection_item")
+            _insert(conn, items, uuid.uuid4().hex[:12],
+                    datetime.now(timezone.utc).isoformat())
+    return out
+
+
 def import_csv(conn: sqlite3.Connection, path: str | Path) -> dict:
     path = Path(path)
-    batch = uuid.uuid4().hex[:12]
     now = datetime.now(timezone.utc).isoformat()
 
     from .edit import _next_deck_id
-    # scryfall_id -> (oracle_id, playable), and a name fallback for rows that miss
-    p2o = {sid: (oid, layout not in _NOT_PLAYABLE) for sid, oid, layout in conn.execute(
-        """SELECT p.scryfall_id, p.oracle_id, c.layout FROM printing p
-           JOIN card c ON c.oracle_id = p.oracle_id""")}
-    idx = names.index(conn)
-
-    stats = {"rows": 0, "cards": 0, "matched_id": 0, "matched_name": 0,
-             "not_playable": 0, "unmatched": 0, "decks": 0}
-    unmatched: list[str] = []
-    decks: dict[str, list[tuple[str, int]]] = {}
-
     with open(path, encoding="utf-8-sig", newline="") as fh:
-        for r in csv.DictReader(fh):
-            stats["rows"] += 1
-            qty = int(r.get("Quantity") or 1)
-            sid = (r.get("Scryfall ID") or "").strip()
-            name = (r.get("Name") or "").strip()
-
-            oid, playable = p2o.get(sid, (None, True))
-            if oid and not playable:
-                stats["not_playable"] += 1
-                unmatched.append(name)
-                continue
-            if oid:
-                stats["matched_id"] += 1
-            else:
-                # Split cards export as one face; the resolver reads faces.
-                oid = names.resolve_in(idx, name)
-                if oid:
-                    stats["matched_name"] += 1
-                else:
-                    stats["unmatched"] += 1
-                    unmatched.append(name)
-                    continue
-
-            conn.execute("""
-                INSERT INTO collection_item (scryfall_id, oracle_id, quantity,
-                  finish, condition, language, purchase_price, purchase_currency,
-                  binder_name, binder_type, is_misprint, is_altered, source,
-                  import_batch, imported_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (sid or None, oid, qty,
-                 FINISH.get((r.get("Foil") or "").lower(), r.get("Foil")),
-                 r.get("Condition"), r.get("Language"),
-                 _f(r.get("Purchase price")), r.get("Purchase price currency"),
-                 r.get("Binder Name"), r.get("Binder Type"),
-                 _b(r.get("Misprint")), _b(r.get("Altered")),
-                 "manabox", batch, now))
-            stats["cards"] += qty
-
-            if (r.get("Binder Type") or "").lower() == "deck":
-                decks.setdefault(r.get("Binder Name") or "Untitled", []).append((oid, qty))
+        items, stats, unmatched = read(conn, fh)
+    stats["decks"] = 0
+    _insert(conn, items, uuid.uuid4().hex[:12], now)
+    decks: dict[str, list[tuple[str, int]]] = {}
+    for it in items:
+        if (it[9] or "").lower() == "deck":
+            decks.setdefault(it[8] or "Untitled", []).append((it[1], it[2]))
 
     for deck_name, cards in decks.items():
         did = _next_deck_id(conn)

@@ -24,6 +24,7 @@ route added later cannot forget to check. The engine side is `decksmith/auth.py`
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
 import os
@@ -48,7 +49,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from decksmith import (advisor, archetypes as AR, arenagame as AG, arenalog as AL,  # noqa: E402
+from decksmith import (manabox, pool as PO,  # noqa: E402
+                       advisor, archetypes as AR, arenagame as AG, arenalog as AL,  # noqa: E402
                        audit as A, auth, brew, compare, upgrade as B, role_budget as BU,
                        corpus as CO, db, edit as E, field as FD, findings as F,
                        formats as FM, gamenotes as GN, gamereview as GR, mechanics as ME, metagame as MG,
@@ -113,6 +115,8 @@ def _warm_baselines(stop: threading.Event | None = None) -> None:
     # (label, thunk), in the order a first visit needs them: the deck page's
     # baselines and role targets, then its themes, then Brew's lookups.
     steps = [(fmt, lambda f=fmt: A.baselines(conn, f)) for fmt in FM.FORMATS]
+    # The Cards page's index: 4.3s cold, 0.05-0.2s a request warm (2026-12-29).
+    steps.append(("card pool", lambda: PO.pool(conn)))
     steps.append(("targets", lambda: BU.effective_targets(conn)))
     # What a deck's themes are unusual AGAINST, on every deck page since
     # 2026-09-18. Cold: Commander 1.0s, Standard 1.1s, Modern 3.1s (14,854
@@ -1293,7 +1297,54 @@ def api_card(oracle_id: str, user: str = Depends(_me)):
     roles = sorted(pred for (pred,) in conn.execute(
         """SELECT predicate FROM card_predicate WHERE oracle_id=? AND version=?""",
         (oracle_id, active_version(conn))) if pred != SEEN)
-    return _j({"c": card, "print": art, "roles": roles})
+    # `mine` is the Cards page's half (card-pool D10): what the member has of
+    # it, where it is legal, and every printing's price.
+    return _j({"c": card, "print": art, "roles": roles,
+               "mine": PO.detail(conn, oracle_id)})
+
+
+# ------------------------------------------------------------- the card pool
+
+@app.get("/api/cards")
+def api_cards(user: str = Depends(_me), q: str = Query("", max_length=PO.MAX_QUERY),
+              colors: str = Query(""), kind: str = Query(""), role: str = Query(""),
+              format: str = Query(""), max: float | None = Query(None, ge=0),
+              mv: int | None = Query(None, ge=0), set: str = Query(""),
+              owned: str = Query(""), sort: str = Query(""), offset: int = Query(0, ge=0)):
+    """One page of the Cards page (plans/card-pool.md). The filters are the
+    address's, so an unknown value is a stale or hand-typed link: 404 with the
+    word, rather than a page quietly showing every card."""
+    for v, known, what in ((kind, PO.KINDS, "kind of card"), (role, PO.ROLES, "role"),
+                           (format, FM.FORMATS, "format"), (owned, ("mine", "not"), "choice")):
+        if v and v not in known:
+            raise HTTPException(404, f"no {what} called {v!r}")
+    f = PO.Filters(colours="".join(c for c in "WUBRGC" if c in colors.upper()), kind=kind,
+                   role=role, fmt=format, max_price=max, mv=mv,
+                   set_code=set.lower(), owned=owned)
+    return _j(_base(user) | PO.find(_conn(user), q, f, sort, offset))
+
+
+@app.get("/api/cards/sets")
+def api_card_sets(user: str = Depends(_me)):
+    """Every set with a playable card, newest first, for the set picker."""
+    return _j({"sets": PO.pool(_conn(user)).sets})
+
+
+@app.post("/api/collection")
+def api_collection(body: dict = Body(...), user: str = Depends(_me)):
+    """Replace the member's collection from a CSV export (card-pool D2).
+    Without `confirm` it writes nothing and says what would change."""
+    text = body.get("csv")
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(400, "Choose a file to import.")
+    confirm = body.get("confirm") is True
+    conn = _conn(user)
+    try:
+        return _j(manabox.replace_collection(conn, text, write=confirm))
+    except manabox.NotACollection as e:
+        raise HTTPException(400, str(e))
+    except csv.Error:
+        raise HTTPException(400, "That file isn't a CSV this can read.")
 
 
 @app.post("/api/import")

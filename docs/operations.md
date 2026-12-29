@@ -79,7 +79,7 @@ own card database (`ingest arena-db`).
 
 ## Is it healthy?
 
-- **The Corpus page** (*Card data* in the app) says when each source last
+- **The Corpus page** (*Card data*, linked at the foot of the Cards page) says when each source last
   refreshed, and says so in a sentence if no scheduled refresh has succeeded in
   36 hours.
 - **`docker compose run --rm decksmith corpus status`** prints live counts:

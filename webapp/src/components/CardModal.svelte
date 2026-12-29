@@ -26,6 +26,11 @@
              default; the Sideboard page has no deck of the member's on screen,
              so it passes "What it does" (field-lists D7).
 
+    onAdd    optional (card) => void -- the Cards page's half (card-pool D10):
+             what you own of it, every printing's price, and Add to a deck
+             above the footer. The other callers have a deck on screen
+             already, so they pass nothing and look as they did.
+
   A card needs only `{oracle_id, name, mana_cost}` to open: the scan, text and
   roles are fetched. Brew's answers link names with no cost on hand, so the
   header takes the cost from what was fetched when the row carries none.
@@ -38,15 +43,17 @@
   import { get } from '../lib/api'
   import Mana from './Mana.svelte'
   import State from './State.svelte'
+  import CardMine from './CardMine.svelte'
   import { roleName } from '../lib/roles'
   import type { Card } from '../lib/types'
   import { money } from '../lib/money.svelte'
 
-  let { cards, index, group, onIndex, onClose, why, rolesLabel = 'In this deck for' }: {
+  let { cards, index, group, onIndex, onClose, why, rolesLabel = 'In this deck for', onAdd }: {
     cards: C[]; index: number; group: string
     onIndex: (i: number) => void; onClose: (card: C) => void
     why?: (oracle_id: string) => string | null
     rolesLabel?: string
+    onAdd?: (card: C) => void
   } = $props()
 
   const card = $derived(cards[index])
@@ -167,6 +174,7 @@
               {#if body.print.price}· {money(body.print.price)}{/if}
             </p>
           {/if}
+          {#if onAdd && body.mine}<CardMine mine={body.mine} />{/if}
         </div>
       {:else if err}
         <State kind="failed" text="Couldn’t fetch this card."
@@ -178,6 +186,10 @@
       {/if}
     </div>
 
+    {#if onAdd}
+      <div class="cmadd"><button class="btn primary" type="button"
+        onclick={() => onAdd(card)}>Add to a deck</button></div>
+    {/if}
     <footer class="cmfoot">
       <button class="btn cmnav" type="button" onclick={() => go(-1)} disabled={first}
               aria-label="Previous {one(group)}">‹</button>

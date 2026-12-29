@@ -4,7 +4,7 @@ summary: For the curious — where every card's role tags come from, how far to 
 pages: /corpus /corpus/*
 ---
 
-You never need this page to use Whetstone. It's here so you can check the work.
+You never need this page to use Whetstone. It's here so you can check the work. It's linked at the foot of [Cards](/cards).
 
 ## What's in it
 

@@ -79,7 +79,7 @@ Brackets are a Commander idea, so Modern and Standard decks have no bracket ceil
 
 ## Cards you own
 
-A card you own shows **owned** instead of a price, costs nothing against your budget, and is considered first. This only works once your collection is loaded, which whoever runs Whetstone does for you from a ManaBox export.
+A card you own shows **owned** instead of a price, costs nothing against your budget, and is considered first. This only works once your collection is loaded. See [Importing your collection](#cards-importing-your-collection).
 
 ## Prices
 

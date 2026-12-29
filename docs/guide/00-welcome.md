@@ -42,7 +42,7 @@ The colour of a section's heading says what the section is about. **Violet** is 
 - [Command Zone](/command-zone) shows what Commander decks are measured against.
 - [Sideboard](/sideboard) shows the tournament field for Modern, Standard and Historic, and on Historic, your own field from your MTGA log.
 - [Match log](#match-log) keeps your MTG Arena games from your MTGA log, turn by turn, with the decks you faced. It shows in the menu once you've added your first log.
-- [Card data](/corpus) shows how every card's roles were decided, for the curious.
+- [Cards](/cards) is every card, yours or not: search it, price it, and add to a deck. [Card data](/corpus), linked at the foot of that page, shows how every card's roles were decided.
 
 ## Who can see your decks
 

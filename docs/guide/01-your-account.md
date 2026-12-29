@@ -71,4 +71,4 @@ A deck link only works for the member who owns the deck. Anyone else sees "There
 
 ## Your card collection
 
-[Upgrades](#upgrades) and a Commander brew's **Prefer cards I own** setting (see [Budget and bracket](#brew-budget-and-bracket)) can favour cards you already own. Right now, only whoever runs Whetstone can load a collection, from a ManaBox export. If you'd like yours loaded, send them your ManaBox export and ask. Until then, anything about "cards you own" simply stays empty, and nothing else is affected.
+[Upgrades](#upgrades) and a Commander brew's **Prefer cards I own** setting (see [Budget and bracket](#brew-budget-and-bracket)) can favour cards you already own. Load yours on the [Cards](/cards) page from a ManaBox export: see [Importing your collection](#cards-importing-your-collection). Until then, anything about "cards you own" simply stays empty, and nothing else is affected.

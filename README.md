@@ -140,6 +140,12 @@ anywhere else.
 - **Edit as you go.** Add, cut and swap cards, paste an updated list to see what
   changed, save versions, and compare two decks side by side.
 
+#### Find cards
+
+- **Search every card** by name or by what it does ("draw a card unless they
+  pay 1"), filter by color, role, format and price, and add what you find to a
+  deck. Import your collection to see what you already own.
+
 #### Know the field
 
 - **Modern and Standard metagames** built from MTGO results, updated daily and
@@ -224,7 +230,7 @@ the cards the model and the baseline disagree on, are browsable in the app.
 - **Arena formats have almost no public metagame data.** magic.gg's event lists
   are too few for Historic to clear the sample thresholds, and no best-of-one
   data exists anywhere but your own Arena log.
-- **A collection loads only from a ManaBox CSV**, from the command line.
+- **A collection loads only from a CSV file**, such as a ManaBox export.
 - **The phone scanner needs HTTPS**, because browsers only open the camera on
   a secure page.
 - **Some of the original deployment's data cannot be shared:** the

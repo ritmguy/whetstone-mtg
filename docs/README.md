@@ -27,6 +27,7 @@ whole guide is at `/guide`.
 | [Brackets and salt](guide/13-brackets-and-salt.md) | How a Commander bracket is read from a list, and what salt measures |
 | [Match log](guide/14-match-log.md) | Your MTG Arena games, turn by turn |
 | [Versions and Compare](guide/15-versions-and-compare.md) | A deck's saved versions, and two decks side by side |
+| [Cards](guide/16-cards.md) | Finding any card by name or by what it does, prices, and importing your collection |
 | [Glossary](guide/99-glossary.md) | The words Whetstone uses, in plain terms |
 
 ## Hosting: install, configure, run

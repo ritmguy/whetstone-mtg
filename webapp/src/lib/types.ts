@@ -467,6 +467,80 @@ export type DeckSummary = {
   arena: { matches: number; won: number; lost: number } | null
 }
 
+// ------------------------------------------------------------- /api/cards
+
+/** A run of rules text; `hit` when it is what the search was looking for. */
+export type Says = { t: string; hit?: boolean }
+
+export type PoolCard = {
+  oracle_id: string
+  name: string
+  mana_cost: string
+  type_line: string
+  image: string | null
+  says: Says[]
+  price: number | null
+  own: number
+  decks: { id: number; name: string; quantity: number }[]
+  /** Why the filters leave it out, on a card shown anyway. */
+  blocked: string | null
+}
+
+export type PoolPayload = Base & {
+  q: string
+  total: number
+  owned: number
+  limit: number
+  offset: number
+  sort: string
+  names: PoolCard[]
+  names_total: number
+  /** The names are the nearest spelling, not a match. */
+  guessed: boolean
+  /** No card answers the search well: say so. */
+  weak: boolean
+  hidden: PoolCard | null
+  cards: PoolCard[]
+  /** `counts` has one more entry than `caps`: everything dearer. */
+  prices: { caps: number[]; counts: number[]; unpriced: number }
+  /** Copies in the member's collection; 0 is "never imported". */
+  collection: number
+}
+
+export type CardPrinting = {
+  scryfall_id: string
+  set_name: string | null
+  collector_number: string | null
+  year: string | null
+  price: number | null
+  foil: number | null
+  playable: boolean
+  own: number
+}
+
+/** `mine` on `/api/card/{id}`. */
+export type CardMine = {
+  own: number
+  decks: { id: number; name: string; quantity: number }[]
+  held_by: number[]
+  legal: { name: string; status: 'legal' | 'not_legal' | 'banned' | 'restricted' }[]
+  printings: CardPrinting[]
+}
+
+export type CollectionChange = {
+  copies: number
+  cards: number
+  copies_before: number
+  cards_before: number
+  new: number
+  gone: number
+  gone_names: string[]
+  changed: number
+  unmatched: number
+  unmatched_names: string[]
+  written: boolean
+}
+
 export type DecksPayload = Base & {
   decks: DeckSummary[]
 }

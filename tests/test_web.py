@@ -50,7 +50,7 @@ def test_every_page_path_serves_the_spa_shell():
     # `/build` and `/import` stay real addresses after Build retired
     # (brew-merge Stage B): the SPA rewrites them to `/brew` and `/brew?import`,
     # so a bookmark of either still lands on the page that does the job.
-    for path in ("/", f"/deck/{_a_deck()}", "/build", "/import", "/brew", "/corpus"):
+    for path in ("/", f"/deck/{_a_deck()}", "/build", "/import", "/brew", "/corpus", "/cards"):
         r = client.get(path)
         if (Path(__file__).parent.parent / "web" / "dist" / "index.html").exists():
             assert r.status_code == 200 and 'id="app"' in r.text, path
@@ -1037,6 +1037,7 @@ def test_list_payloads_match_the_typescript_contract():
     `: any` went. Same seam as the deck bundle: svelte-check proves the page
     reads the type, and only this proves the type still matches the server."""
     for block, url, has_base in (("DecksPayload", "/api/decks", True),
+                                 ("PoolPayload", "/api/cards?q=sol+ring", True),
                                  ("CorpusPayload", "/api/corpus", False)):
         declared = _declared(block) | (_declared("Base") if has_base else set())
         got = set(client.get(url).json())

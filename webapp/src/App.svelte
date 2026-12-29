@@ -6,6 +6,7 @@
   import Deck from './pages/Deck.svelte'
   import Sideboard from './pages/Sideboard.svelte'
   import CommandZone from './pages/CommandZone.svelte'
+  import Cards from './pages/Cards.svelte'
   import Corpus from './pages/Corpus.svelte'
   import CorpusRole from './pages/CorpusRole.svelte'
   import Login from './pages/Login.svelte'
@@ -57,6 +58,9 @@
     <MatchLog />
   {:else if route.path === '/command-zone'}
     <CommandZone />
+  {:else if route.path === '/cards'}
+    <!-- Not keyed: the search and the filters are its params. -->
+    <Cards />
   {:else if route.path === '/corpus'}
     <Corpus />
   {:else if roleMatch}

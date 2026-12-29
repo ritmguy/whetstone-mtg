@@ -36,6 +36,7 @@ class Market:
     code: str       # ISO 4217, for the model: "prices are in EUR"
     name: str       # what a player calls the currency
     source: str     # whose prices they are
+    foil: str | None = None     # its foil column; Cardmarket's is not stored
 
     def money(self, v: float | None, places: int = 2) -> str:
         """`$1.35`, `€1,250`: the symbol first, as both markets print it."""
@@ -54,7 +55,8 @@ class Market:
 
 
 MARKETS: dict[str, Market] = {
-    "usd": Market("usd", "price_usd", "$", "USD", "US dollars", "TCGplayer"),
+    "usd": Market("usd", "price_usd", "$", "USD", "US dollars", "TCGplayer",
+                  "price_usd_foil"),
     "eur": Market("eur", "price_eur", "€", "EUR", "euros", "Cardmarket"),
 }
 USD = MARKETS["usd"]
@@ -174,6 +176,33 @@ def cheapest_sql(m: Market, oid: str, table: str = "corpus.printing",
     return (f"(SELECT MIN({alias}.{m.col}) FROM {table} {alias}"
             f" WHERE {alias}.oracle_id = {oid} AND {alias}.{m.col} > 0"
             f" AND {playable_sql(alias)})")
+
+
+def cheapest(conn: sqlite3.Connection, m: Market) -> dict[str, float]:
+    """`cheapest_sql` for every card at once: oracle_id -> price. One pass over
+    `printing` instead of a subquery a card, for the pool, which holds the
+    answer in memory (`pool.py`)."""
+    return dict(conn.execute(
+        f"SELECT pr.oracle_id, MIN(pr.{m.col}) FROM printing pr WHERE pr.{m.col} > 0"
+        f" AND {playable_sql('pr')} GROUP BY pr.oracle_id"))
+
+
+def printings(conn: sqlite3.Connection, oid: str) -> list[dict]:
+    """Every printing of a card with its price in the member's market: copies
+    you can play first, then cheapest first, unpriced last."""
+    m = market(conn)
+    rows = [dict(r) for r in conn.execute(
+        f"""SELECT pr.scryfall_id, pr.set_code, pr.set_name, pr.collector_number,
+                   pr.rarity, SUBSTR(pr.released_at, 1, 4) AS year,
+                   NULLIF(pr.{m.col}, 0) AS price,
+                   {f"NULLIF(pr.{m.foil}, 0)" if m.foil else "NULL"} AS foil,
+                   {playable_sql('pr')} AS playable
+            FROM printing pr WHERE pr.oracle_id=?""", (oid,))]
+    for r in rows:
+        r["playable"] = bool(r["playable"])
+    rows.sort(key=lambda r: (not r["playable"], r["price"] is None, r["price"] or 0,
+                             r["foil"] is None, r["foil"] or 0, r["set_name"] or ""))
+    return rows
 
 
 def carried(d: dict | None) -> Market:

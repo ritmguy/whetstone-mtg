@@ -17,6 +17,14 @@ docker compose up -d web cron
 The longer build line matters this once: it fetches system security fixes that
 an ordinary rebuild leaves out.
 
+### Added
+
+- **Cards: every card, owned or not.** Search by name or by what a card does,
+  filter it, see what it costs and add it to a deck. It takes Card data's place
+  in the menu; Card data is linked at the foot of the page.
+- **Members can import their own collection** on that page, from a ManaBox CSV.
+  An import replaces the collection. The command line's still adds to it.
+
 ### Security
 
 - Requests have a size limit. One oversized sign-in request could use hundreds

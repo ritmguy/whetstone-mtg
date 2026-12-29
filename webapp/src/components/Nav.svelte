@@ -175,10 +175,11 @@
         {#if meta?.arena || here('/match-log')}
           <a class="navlink" href="/match-log" use:link aria-current={here('/match-log') ? 'page' : undefined}>Match log</a>
         {/if}
-        <!-- `Card data`, not `Corpus` (first-look D3): a software word on every
-             page. It names both halves of what is there -- every card's role
-             tags, and how fresh the sources are. The route stays `/corpus`. -->
-        <a class="navlink" href="/corpus" use:link aria-current={here('/corpus') ? 'page' : undefined}>Card data</a>
+        <!-- One link for both (card-pool P3): the pool is what a player comes
+             for, and it links to card data, which says where the role tags and
+             prices come from. -->
+        <a class="navlink" href="/cards" use:link
+           aria-current={here('/cards') || here('/corpus') ? 'page' : undefined}>Cards</a>
       </span>
       {#if more}
         <!-- Out of the tab order and hidden from a screen reader: every link

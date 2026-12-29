@@ -204,6 +204,9 @@ data/raw/             Scryfall bulk dumps, the Spellbook dump, Scryfall catalogs
                       list, the paid batch files; arena/ holds log copies put
                       there by hand for tests and backfills (a web upload is
                       read and dropped, never stored)
+data/images/          card pictures the server fetched for a browser that could
+                      not (`images.py`). Capped at 1GB, longest unread dropped
+                      first; safe to delete.
 data/scan/            tesseract.js + WASM cores + eng.traineddata.gz -- the card
                       scanner's browser assets, served at /scan. NOT in the image
                       and NOT rebuilt by `ingest`: 9 files that change never, so

@@ -315,7 +315,7 @@
               <div class="mmshots">
                 {#each cur.shown as c, i (c.oracle_id)}
                   <button type="button" class="mmshot" onclick={() => (viewing = i)} aria-label="{c.name}: open the card">
-                    {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" />{:else}<span class="mmnoimg">{c.name}</span>{/if}
+                    {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" />{/if}<span class="mmnoimg">{c.name}</span>
                   </button>
                 {/each}
               </div>

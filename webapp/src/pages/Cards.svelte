@@ -352,8 +352,10 @@
             <div class="cppics">
               {#each data.cards as c (c.oracle_id)}
                 <button class="cppic" type="button" onclick={() => tap(c)} aria-label="{c.name}{c.own ? `, own ${c.own}` : ''}">
-                  {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" width="488" height="680" />
-                  {:else}<span class="cpnopic">{c.name}</span>{/if}
+                  <!-- The name is there for a picture that fails, too: app.css
+                       shows it when the image is `.noimg` (lib/images.ts). -->
+                  {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" width="488" height="680" />{/if}
+                  <span class="cpnopic">{c.name}</span>
                   <span class="cpunder"><span class="cphave">{c.own ? `own ${c.own}` : ''}</span><span
                     class="cpcash">{c.price === null ? '—' : money(c.price)}</span></span>
                 </button>

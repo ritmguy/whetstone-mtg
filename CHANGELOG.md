@@ -24,6 +24,10 @@ an ordinary rebuild leaves out.
   in the menu; Card data is linked at the foot of the page.
 - **Members can import their own collection** on that page, from a ManaBox CSV.
   An import replaces the collection. The command line's still adds to it.
+- **Card pictures survive a Scryfall outage.** If a browser can't load one,
+  Whetstone fetches it from another of Scryfall's servers and keeps a copy in
+  `data/images` (about 1 GB at most). If that fails too, you see a plain tile
+  or the card's name, not a broken-picture icon.
 
 ### Security
 

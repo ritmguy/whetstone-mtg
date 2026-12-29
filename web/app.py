@@ -49,7 +49,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from decksmith import (manabox, pool as PO,  # noqa: E402
+from decksmith import (images as IM, manabox, pool as PO,  # noqa: E402
                        advisor, archetypes as AR, arenagame as AG, arenalog as AL,  # noqa: E402
                        audit as A, auth, brew, compare, upgrade as B, role_budget as BU,
                        corpus as CO, db, edit as E, field as FD, findings as F,
@@ -1272,6 +1272,28 @@ def _actionable(conn, deck_id: int, lists: list[dict]) -> None:
                     c["cut_oracle_id"] = oid
             if c.get("oracle_id") in cuts:
                 c["brew_cut"] = cuts[c["oracle_id"]]
+
+
+@app.get("/api/card-image/{size}/{face}/{scryfall_id}")
+def api_card_image(size: str, face: str, scryfall_id: str, user: str = Depends(_me)):
+    """A card picture by the second road (`decksmith/images.py`), asked for
+    only after the browser failed to get it from Scryfall itself.
+
+    The printing must be one the corpus knows, so a member cannot use this to
+    fill the disk with addresses of their own invention."""
+    known = _conn(user).execute("SELECT 1 FROM printing WHERE scryfall_id=?",
+                                (scryfall_id,)).fetchone()
+    if not known:
+        raise HTTPException(404, "no such printing")
+    try:
+        body = IM.picture(size, face, scryfall_id)
+    except IM.Unavailable:
+        raise HTTPException(502, "Scryfall isn't answering")
+    if body is None:
+        raise HTTPException(404, "no picture of that printing")
+    return Response(body, media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=2592000",
+                             "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/card/{oracle_id}")

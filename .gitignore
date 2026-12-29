@@ -45,6 +45,9 @@ data/raw/
 # them from pinned versions, and the engine reports `scan: false` until it has.
 data/scan/
 
+# Saved copies of card pictures (decksmith/images.py). Re-fetched as needed.
+data/images/
+
 # NOTE: data/eval_set.json is NOT ignored and must stay tracked. It is the
 # pinned 119-card eval set; losing it silently re-draws the sample and makes
 # every past eval score incomparable. Do not widen the rules above to `data/`

@@ -324,7 +324,8 @@ with their reasons in `HANDOFF.md` → *Explicitly NOT recommended*.
 | What | Who calls it | Notes |
 |---|---|---|
 | jsDelivr: `tesseract.js@7.0.0`, `tesseract.js-core@7.0.0` (three LSTM cores), `@tesseract.js-data/eng@1.0.0` | the operator, once | `scripts/seed-scan-assets.sh` → `data/scan/` (9 files, 23MB on disk). The web app serves them at `/scan`, so the browser makes no CDN request. Without them the API reports `scan: false` and the UI shows no camera. Not in the image, not refreshed; versions pinned in the script. |
-| Scryfall image CDN (the `image_normal` URLs) | the **browser** | The one external request the page makes: commander art on deck tiles (`web/app.py:424`) and the card scan in the card modal, loaded lazily. Offline, text and audits still work and the images do not. |
+| Scryfall image CDN (the `image_normal` URLs) | the **browser** | The page's only external request: commander art on deck tiles (`web/app.py:424`) and the card scan in the card modal, loaded lazily. Offline, text and audits still work and the images do not. |
+| Scryfall image CDN, and `dns.google` to find its other servers | the server, only after a browser's own request failed | `decksmith/images.py`, since 2026-12-29, when the server our region is given refused every connection. The DNS question carries a fixed university network as its region, never a member's address. Pictures are kept in `data/images/` (1GB cap) and served to signed-in members only. |
 | LLM providers: Anthropic, plus the OpenAI-compatible chain in `advisor.OPENAI_COMPAT` (OpenAI, Groq, OpenRouter, DeepInfra, Together, Fireworks, Baseten, Hugging Face, Cerebras, or any `OPENAI_BASE_URL`) | the server only | Not a data source: the engine measures, the model explains. Keys and chain order are in `.env.example` Part 2. Annotation is Anthropic Batches only. |
 | Doppler API | `entrypoint.sh`, at container start, when `DOPPLER_TOKEN` is set | Secrets only. See `docs/doppler.md`. |
 
@@ -408,6 +409,8 @@ holds the traps.
 Card data/text usable under WotC Fan Content Policy; card **images** are restricted.
 Review before anything public or commercial. Specifically:
 
+- Since 2026-12-29 the server also keeps copies of scans it had to fetch itself
+  (`data/images/`, section F), shown only to signed-in members.
 - The page hotlinks Scryfall's scans and says so ("Card images and prices come
   from Scryfall.", `webapp/src/components/DeckCards.svelte:234`). No Fan Content
   Policy notice appears anywhere in `webapp/src`.

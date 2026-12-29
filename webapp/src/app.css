@@ -4147,6 +4147,7 @@ section:first-child>.cpsec{margin-top:.3rem}
 .cppic:focus-visible{outline:2px solid var(--info);outline-offset:4px;border-radius:10px}
 .cpnopic{display:grid;place-items:center;aspect-ratio:488/680;padding:1rem;border:1px dashed var(--rule-2);
   border-radius:10px;text-align:center}
+img:not(.noimg)+.cpnopic,img:not(.noimg)+.mmnoimg{display:none}
 .cpunder{display:flex;justify-content:space-between;padding:.4rem .1rem 0;font-size:var(--t-s)}
 .cprun{justify-content:center;margin:var(--s3) 0}
 .cpweak{margin-top:var(--s3);padding:.9rem 1rem;background:var(--panel-2);border-radius:var(--radius);font-size:var(--t-s)}
@@ -4193,3 +4194,8 @@ section:first-child>.cpsec{margin-top:.3rem}
   .cppics{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 }
 @media(prefers-reduced-motion:reduce){.cpbar{transition:none}}
+
+/* A card picture neither Scryfall nor our relay could give (lib/images.ts).
+   Small art keeps its plain tile, so rows stay lined up; a big scan goes, so
+   the words under it move up instead of sitting below an empty frame. */
+img.noimg.cpscan,img.noimg.cmscan,.cppic img.noimg,.mmshot img.noimg{display:none}

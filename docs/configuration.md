@@ -275,6 +275,7 @@ bind mount, so setting them in `.env` changes nothing in a container.
 | `DECKSMITH_CORPUS` | `$DECKSMITH_DB_DIR/corpus.sqlite` | The shared card corpus, on its own. |
 | `DECKSMITH_USERS` | `$DECKSMITH_DB_DIR/users` | The directory of member files, on its own. |
 | `DECKSMITH_RAW` | `./data/raw` | Where bulk downloads land. |
+| `DECKSMITH_IMAGES` | `./data/images` | Saved copies of card pictures, up to about 1 GB. Used only when a browser can't reach Scryfall's nearest server. |
 | `DECKSMITH_SCAN_ASSETS` | `./data/scan` | The scanner's browser assets. |
 | `DECKSMITH_USER` | the only member | Which member a CLI command means. Needed once a second member exists; `--user <name>` does the same per command. |
 | `DECKSMITH_TAILNET_WAIT` | `0` | Seconds `decksmith serve` waits for a Tailscale address when given no host. |

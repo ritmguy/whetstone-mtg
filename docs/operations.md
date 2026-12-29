@@ -199,7 +199,18 @@ Sunday combo job replaces it when Spellbook has published a newer one and
 skips the download when it hasn't, so deleting it costs one download, nothing
 more.
 
+`data/images/` holds card pictures the server fetched for a browser that
+couldn't reach Scryfall's nearest server. It stops at about 1 GB, dropping the
+ones unread longest, and is empty until the first such failure. Deleting it is
+safe, and it needs no backup.
+
 ## Troubleshooting
+
+**Card pictures are missing.** Browsers load them from Scryfall, and when that
+fails they ask this server, which tries the Scryfall servers other regions use.
+Plain tiles mean both failed: Scryfall is down everywhere, or the `web`
+container can't reach `cards.scryfall.io` or `dns.google`. A server that failed
+is tried again after five minutes.
 
 **No AI buttons anywhere.** No provider key reached the `web` container. Check
 the key is in `.env` (or Doppler), then `docker compose up -d web` (or
@@ -298,8 +309,8 @@ decksmith magnitude                         # where magic.db and the annotations
 `--user` can be left off while one member exists; after that the CLI refuses to
 guess whose decks you mean.
 
-A ManaBox CSV export is the only way to load a collection so far, and only
-from the CLI; upgrades then treat the cards you own as free. In a container,
-put the file under `./data` first, since that is the only host directory the
+Members load their own collection on the Cards page, which replaces what was
+there. The CLI's `import` adds to it instead, and also creates a deck from each
+ManaBox `deck` binder, so don't run it twice on the same file. In a container, put the file under `./data` first, since that is the only host directory the
 containers can see:
 `docker compose run --rm decksmith --user <name> import /data/<file>.csv`.

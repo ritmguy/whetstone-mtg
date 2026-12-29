@@ -39,11 +39,24 @@ A card's price is its cheapest printing that you can play with. Open the card to
 
 ### Importing your collection
 
-1. In ManaBox, export your whole collection as a CSV file.
-2. Press **Import your collection** and choose the file.
-3. Check what will change, then press **Replace my collection**.
+From ManaBox, on your phone:
+
+1. Open the **Collection** tab. Stay on the main screen, not inside a binder: a binder's own menu exports only that binder.
+2. Open the menu at the top right and export the collection as a CSV file.
+3. Save the file to your phone. On an iPhone, choose **Save to Files** if you're offered it.
+4. On this page, press **Import your collection**. If you've imported before, it's called **Update your collection**.
+5. Press **Choose a file** and pick the one you saved.
+6. Check what will change, then press **Import**, or **Replace my collection** if you had one here.
+
+Prefer a computer? Send the file to yourself and choose it there.
+
+Cards in your ManaBox **binders** and **decks** count as owned. Cards on **lists** don't, because ManaBox lists are for cards you want.
 
 Importing **replaces** the collection you had here, so always export all of it. Your decks don't change. CSV files from other apps work if they have a column of card names.
+
+## If a picture is missing
+
+Pictures come from Scryfall. If its server is down, Whetstone tries another one for you. If that fails too, you see a plain tile or just the card's name. Everything else on the page still works.
 
 ## Adding a card to a deck
 

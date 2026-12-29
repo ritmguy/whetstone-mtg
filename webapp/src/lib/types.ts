@@ -536,6 +536,8 @@ export type CollectionChange = {
   gone: number
   gone_names: string[]
   changed: number
+  /** Copies on ManaBox lists: wanted, so left out. */
+  on_lists: number
   unmatched: number
   unmatched_names: string[]
   written: boolean

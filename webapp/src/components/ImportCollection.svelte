@@ -56,10 +56,17 @@
         <p class="adnote" role="status">You have {n(plan.copies, 'card')}, {plan.cards.toLocaleString()} different.</p>
         <div class="adacts"><button class="btn primary" type="button" onclick={() => dlg?.close()}>Done</button></div>
       {:else}
-        <p class="adnote">In ManaBox, export your whole collection as a CSV, then choose the file here.
-          CSVs from other apps work if they have a column of card names.</p>
+        <!-- ManaBox's own words for where it is (its import/export guide,
+             2026-12-29): "the top right menu in the collection tab". -->
+        <ol class="icsteps">
+          <li>In ManaBox, open the <b>Collection</b> tab.</li>
+          <li>Open the menu at the top right and export the collection as a CSV.</li>
+          <li>Save the file to this device, then choose it here.</li>
+        </ol>
+        <p class="adnote">CSVs from other apps work if they have a column of card names.
+          <a href="/guide#cards-importing-your-collection" target="_blank" rel="noopener">More help</a></p>
         <label class="btn icfile">{file ? 'Choose another file' : 'Choose a file'}
-          <input type="file" accept=".csv,text/csv" onchange={chose} disabled={busy} /></label>
+          <input type="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" onchange={chose} disabled={busy} /></label>
         {#if busy && !plan}<p class="adnote" role="status">Reading {file}…</p>{/if}
         {#if error}<p class="aderr" role="alert">{error}</p>{/if}
         {#if plan}
@@ -71,6 +78,8 @@
               {#if plan.gone}<p class="icgone">Gone: {plan.gone_names.join(', ')}{plan.gone > plan.gone_names.length
                 ? `, and ${(plan.gone - plan.gone_names.length).toLocaleString()} more` : ''}.</p>{/if}
             {/if}
+            {#if plan.on_lists}<p>{n(plan.on_lists, 'card')} on your ManaBox lists {plan.on_lists === 1 ? "isn't" : "aren't"}
+              counted, because lists are for cards you want.</p>{/if}
             {#if plan.unmatched}<p class="icgone">{n(plan.unmatched, "row isn't a card", "rows aren't cards")} Whetstone
               knows and will be left out: {plan.unmatched_names.filter(Boolean).slice(0, 8).join(', ')}{plan.unmatched > 8 ? '…' : ''}</p>{/if}
             <p>Your decks don't change.</p>

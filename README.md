@@ -57,6 +57,17 @@ upgrades that fit your budget.
   <img src="docs/images/decks-light.webp" alt="Four Commander decks as tiles with their commander art, colours and a badge for what the last check found, such as 1 to fix and 2 worth a look." width="100%">
 </picture>
 
+## 🔎 Find the card you half remember
+
+Know the name but not what it does, or what it does but not the name? One box
+searches both ways across every card, with prices, and shows what you already
+own. Found it? Add it to a deck.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cards-dark.webp">
+  <img src="docs/images/cards-light.webp" alt="The Cards page: a search for draw a card unless they pay 1 finds Rhystic Study first, then Mystic Remora and Esper Sentinel, with the matching words highlighted, prices beside each card and Rhystic Study shown in full at the side." width="100%">
+</picture>
+
 ## 🎯 Know who you'll face
 
 Modern and Standard metagames built from MTGO results and updated daily: who's
@@ -65,7 +76,7 @@ each archetype that you can import.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/field-dark.webp">
-  <img src="docs/images/field-light.webp" alt="The Modern field: Eldrazi at 11.9 percent of decks, Boros Energy at 7.9 and Affinity at 6.2, each with its share, winning records and movement since May." width="100%">
+  <img src="docs/images/field-light.webp" alt="The Modern field: Eldrazi at 11.9 percent of decks, Boros Energy at 7.9 and Affinity at 6.2, each with its share, top-8 matches won and movement since May." width="100%">
 </picture>
 
 ## 🧠 Build with an AI that gets checked

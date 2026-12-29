@@ -188,8 +188,6 @@ built (2026-09-15). All three fired the moment a second user file existed:
   join code was considered and declined.
 - **No sharing.** Decks are strictly private; if sharing is ever wanted, the
   shape is an explicit share link, not a return of the old user list.
-- **Collections** still import only from the CLI:
-  `decksmith --user <name> import <manabox.csv>`.
 - **Throttle state** lives in one process and resets on deploy.
 
 ## Code and tests

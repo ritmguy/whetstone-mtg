@@ -76,7 +76,7 @@ def read(conn: sqlite3.Connection, fh) -> tuple[list[tuple], dict, list[str]]:
     names nothing matched. Writes nothing, so the web can preview (D2)."""
     idx = names.index(conn)
     stats = {"rows": 0, "cards": 0, "matched_id": 0, "matched_name": 0,
-             "not_playable": 0, "unmatched": 0}
+             "not_playable": 0, "unmatched": 0, "on_lists": 0}
     unmatched: list[str] = []
     items: list[tuple] = []
     reader = csv.DictReader(fh)
@@ -112,6 +112,12 @@ def read(conn: sqlite3.Connection, fh) -> tuple[list[tuple], dict, list[str]]:
             qty = 1
         if qty < 1:
             continue                        # a wanted card, or one traded away
+        if at("binder_type").lower() == "list":
+            # ManaBox's whole-collection export carries its LISTS too, and its
+            # own guide says those are "wishlists, buylists, etc": cards wanted,
+            # not owned. Counted, they made a wishlist free in Upgrades.
+            stats["on_lists"] += qty
+            continue
         oid, playable = p2o.get(sid, (None, True))
         if oid and not playable:
             stats["not_playable"] += 1
@@ -164,7 +170,10 @@ def replace_collection(conn: sqlite3.Connection, text: str, write: bool) -> dict
     """
     items, stats, unmatched = read(conn, io.StringIO(text.lstrip("\ufeff"), newline=""))
     if not items:
-        raise NotACollection("None of the cards in that file were recognised.")
+        raise NotACollection(
+            "Every card in that file is on a ManaBox list, not in a binder. Lists are for "
+            "cards you want, so they aren't counted as owned." if stats["on_lists"] else
+            "None of the cards in that file were recognised.")
     before = _held(conn.execute("SELECT oracle_id, quantity FROM main.collection_item"
                                 " WHERE oracle_id IS NOT NULL"))
     after = _held((it[1], it[2]) for it in items)
@@ -178,6 +187,7 @@ def replace_collection(conn: sqlite3.Connection, text: str, write: bool) -> dict
            "new": sum(1 for o in after if o not in before), "gone": len(gone),
            "gone_names": lost,
            "changed": sum(1 for o, n in after.items() if o in before and before[o] != n),
+           "on_lists": stats["on_lists"],
            "unmatched": len(unmatched), "unmatched_names": unmatched[:20],
            "written": write}
     if write:

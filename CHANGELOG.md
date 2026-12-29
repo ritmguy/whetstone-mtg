@@ -4,7 +4,10 @@ What changed in each release, and what to do about it if you already run
 Whetstone. New installs need nothing from here: follow the
 [install guide](docs/install.md).
 
-## Unreleased
+## v1.1.0 (2026-12-29)
+
+Search every Magic card, price it and add it to a deck, and import your own
+collection.
 
 ### If you already run it
 
@@ -15,7 +18,8 @@ docker compose up -d web cron
 ```
 
 The longer build line matters this once: it fetches system security fixes that
-an ordinary rebuild leaves out.
+an ordinary rebuild leaves out. The database doesn't change. The web app uses
+roughly 100-160 MB more memory, because it keeps every card ready to search.
 
 ### Added
 
@@ -24,6 +28,7 @@ an ordinary rebuild leaves out.
   in the menu; Card data is linked at the foot of the page.
 - **Members can import their own collection** on that page, from a ManaBox CSV.
   An import replaces the collection. The command line's still adds to it.
+  Neither counts cards on ManaBox lists, which are for cards you want.
 - **Card pictures survive a Scryfall outage.** If a browser can't load one,
   Whetstone fetches it from another of Scryfall's servers and keeps a copy in
   `data/images` (about 1 GB at most). If that fails too, you see a plain tile

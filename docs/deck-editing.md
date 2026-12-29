@@ -22,7 +22,8 @@ commander marked `*CMDR*`) and a Sideboard field list's Import
 through `edit.import_text`. Brew makes its own deck at the first turn
 (`brew.create`, `source='brew'`). The one-shot builder landed through
 `import_text` too, as `source='llm'`, until it retired on 2026-11-05. A
-ManaBox CSV is CLI only.
+collection CSV makes no deck on the web; the CLI's `import` also builds one from
+each ManaBox `deck` binder.
 
 | Pasted | Read as |
 |---|---|
@@ -196,9 +197,16 @@ The CLI has no paste import, card edit, swap, export, rename or delete. Pass
 | `decksmith --user <name> decks` · `audit [id]` | list decks · audit and persist |
 | `decksmith audit --stale` | re-audit every member's stale decks (cron, hourly); needs no `--user` |
 
-**Collection import is CLI only; web collection import is queued, not built**,
-so "owned first" lists stay empty until the host runs it. Rows match `Scryfall
-ID`, then name; `deck` binders also build an unaudited `commander` deck, all in `main`.
+**Collections import two ways.** On the Cards page a member uploads a CSV, sees
+what will change, and it REPLACES their collection (`manabox.replace_collection`,
+`POST /api/collection`, since 2026-12-29). The CLI's `import` ADDS to it, so
+running it twice doubles every count. Both match `Scryfall ID`, then name, and
+both skip ManaBox `list` rows, which are cards wanted rather than owned. Only
+the CLI builds decks: a `deck` binder becomes an unaudited `commander` deck, all
+in `main`.
+
+**Add to a deck** on the Cards page uses the same route as the deck page's own
+search (`POST /api/deck/{id}/cards`), so the deck is re-checked.
 
 ## Limits and known gaps
 
@@ -244,7 +252,7 @@ ID`, then name; `deck` binders also build an unaudited `commander` deck, all in 
 | runs, diffs, counts | `decksmith/findings.py`, `audit.persist` | `tests/test_findings.py` |
 | `_NOT_PLAYABLE`, the name index, `resolve_in`, `fold` | `decksmith/names.py` (re-exported from `metagame`) | `test_names.py`, `test_metagame.py`, `test_edit.py` |
 | `ILLEGAL_CARD`, `COPY_LIMIT`, `copy_limit` | `decksmith/legality.py` | `test_legality.py` |
-| ManaBox; CLI `commander` | `manabox.py`; `cli.py`, `scripts/set_commander.py` | `test_manabox.py`; none |
+| ManaBox; CLI `commander` | `manabox.py`; `cli.py`, `scripts/set_commander.py` | `test_manabox.py`, `test_pool.py`; none |
 | versions, staleness | `versions.py`; `audit.refresh_stale` | `test_versions.py`, `test_stale_findings.py` |
 | UI | `pages/Deck.svelte`; `components/` `DeckCards`, `CardRow`, `SwapModal`, `PasteModal`, `ExportModal`, `ImportModal` (opened from `brew/BrewHome.svelte`) | screenshots |
 

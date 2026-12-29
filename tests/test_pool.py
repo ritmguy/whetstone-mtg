@@ -179,6 +179,18 @@ def test_import_previews_then_replaces(scratch):
     assert mine["total"] == mine["owned"] == 2 and mine["collection"] == 3
 
 
+def test_a_manabox_wishlist_is_not_owned(scratch):
+    """ManaBox's whole-collection export includes its lists."""
+    head = "Name,Quantity,Binder Name,Binder Type\n"
+    r = manabox.replace_collection(
+        scratch, head + "Sol Ring,1,Box,binder\nRhystic Study,2,Wants,list\nCommand Tower,1,Meren,deck\n",
+        write=True)
+    assert r["on_lists"] == 2
+    assert P.owned(scratch) == {oid(scratch, "Sol Ring"): 1, oid(scratch, "Command Tower"): 1}
+    with pytest.raises(manabox.NotACollection, match="list"):
+        manabox.replace_collection(scratch, head + "Rhystic Study,2,Wants,list\n", write=True)
+
+
 @pytest.mark.parametrize("text", ["a,b\n1,2\n", "Name\n", "Name\nNot A Card At All\n", "nonsense"])
 def test_a_file_with_no_cards_never_empties_the_collection(scratch, text):
     before = P.owned(scratch)

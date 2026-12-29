@@ -4142,7 +4142,7 @@ section:first-child>.cpsec{margin-top:.3rem}
 .cplone{padding:.9rem 0 1.2rem;border-bottom:1px solid var(--rule)}
 .cplone .cpscan{width:260px;max-width:100%}
 .cppics{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px 16px;padding-top:.6rem}
-.cppic{display:block;padding:0;border:0;background:none;color:inherit;cursor:pointer;text-align:left}
+.cppic{display:block;padding:0;border:0;background:none;color:inherit;font:400 var(--t-m)/1.35 "Alegreya Sans",sans-serif;cursor:pointer;text-align:left}
 .cppic img{display:block;width:100%;height:auto;border-radius:10px;background:var(--panel-2)}
 .cppic:focus-visible{outline:2px solid var(--info);outline-offset:4px;border-radius:10px}
 .cpnopic{display:grid;place-items:center;aspect-ratio:488/680;padding:1rem;border:1px dashed var(--rule-2);
@@ -4161,6 +4161,8 @@ img:not(.noimg)+.cpnopic,img:not(.noimg)+.mmnoimg{display:none}
 .cmodal.pickmodal{width:min(30rem,calc(100vw - 1rem));max-width:min(30rem,calc(100vw - 1rem))}
 .pickmodal .cmbody{gap:var(--s2)}
 .adnote,.icplan p{margin:0;font-size:var(--t-s);line-height:1.45}
+.icsteps{margin:0;padding-left:1.3rem;display:grid;gap:.3rem;font-size:var(--t-s);line-height:1.45}
+.pickmodal .adnote a{color:var(--link)}
 .icplan{display:grid;gap:.5rem;padding:.8rem 1rem;background:var(--panel-2);border-radius:var(--radius)}
 .icplan .icgone{color:var(--ink-2)}
 .aderr{margin:0;color:var(--error);font-size:var(--t-s)}

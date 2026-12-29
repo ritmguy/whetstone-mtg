@@ -144,7 +144,11 @@ decksmith/            pure engine. MUST NOT import a web framework.
   sideboard.py        field weights, profiles, lift, role demand, colour plan
   fieldlist.py        one real list behind a field archetype, to read or import
   field.py            the member's own field: the decks they face, tidied by hand
-  manabox.py          ManaBox CSV import, joined on Scryfall ID
+  manabox.py          collection CSV import: the web's replaces, the CLI's adds
+  pool.py             the Cards page: every card in memory, filtered, priced, and
+                      searched by name or by what it does; no AI
+  images.py           card pictures from another region's Scryfall server, asked
+                      for only when a browser's own request failed
   edit.py             deck mutation, swap, paste-diff, decklist parse + export
   versions.py         deck history as snapshots; compare.py diffs two decks or versions
   sheet.py            type groups + curve, shared by the web and the advisor
@@ -166,7 +170,7 @@ web/app.py            FastAPI JSON API + session gate; serves the built SPA
 web/static/           self-hosted fonts
 webapp/               Svelte 5 SPA (Vite + TS); builds into web/dist
   src/pages/          Decks, Deck, Brew, Compare, Sideboard, MatchLog, CommandZone,
-                      Corpus, CorpusRole, Login, Account, Admin, Guide
+                      Cards, Corpus, CorpusRole, Login, Account, Admin, Guide
   src/components/     the four finding shapes; deck cards, swap, paste, export and
                       import dialogs; Scanner, AskDeck, DeckPanel, Upgrade, help;
                       brew/ (the Brew workspace and the MTGA upload); the Match

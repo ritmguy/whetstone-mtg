@@ -137,7 +137,8 @@ events: everything that happened, in order (seq), one row per thing:
   turn, who, kind, card, types, mv, fast, mana, phase, zone, target, target_who, amount, cause.
   kind is one of:
     draw, land (a land played), cast, discard (a card discarded from its owner's hand), destroy,
-    exile, sacrifice, mill, died, countered, put, return, seek, moved: `who` is the card's OWNER,
+    exile, sacrifice, mill, died, countered, put, return, seek, conjure (a card made during the
+      game, never in the deck), moved: `who` is the card's OWNER,
       `zone` where it went, `cause` what did it (the spell or ability's card) when known.
     took: you took `card` from their hand with a discard spell (who = 'you').
     seen: `card` was seen in THEIR hand (revealed by your spell; who = 'them').

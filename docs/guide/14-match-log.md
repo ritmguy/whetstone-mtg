@@ -22,18 +22,18 @@ The **Match log** is for players who play MTG Arena. MTGA writes a log of what h
 
 ## How the page is laid out
 
-The deck buttons at the top pick the deck for everything on the page: the record, the notes and your games. It opens on the deck you played last, and **All decks** counts everything together. A deck gets a button once you've played it three times.
+The deck buttons at the top pick the deck for everything on the page: the record, the notes and your games. It opens on **All decks**, which counts everything together; press a deck to see only that one. A deck gets a button once you've played it three times.
 
 - **On a laptop**, your games run down the left, and everything else sits on the right. A game you open shows on the right, beside the list, so you can go from one game to the next. **Close** puts the rest back.
 - **On a phone**, each part is a card with its first few lines. Press the button on a card, like **trend and counts** or **all 25 games**, to open the whole of it, and **×** to close it. In a game, **Back** takes you to where you opened it from.
 
 ## How you're playing
 
-The record for the deck picked at the top, counted from your games.
+The record for all your decks, or the one picked at the top, counted from your games.
 
 - **Record** is your wins and losses in matches, with the win %. **On the play** and **On the draw** split your games by who went first. **Mulligans** counts the games you sent a hand back. **Last 10** is your last ten matches, oldest on the left: a filled square is a win.
 - These are counts, and small ones say little. Whetstone only calls a difference a pattern, like doing better on the draw than on the play, once there are 25 games on each side. Until then, read 3–2 as "five games", not as "60%".
-- **How this deck is trending** is your win % after each match, oldest on the left, so the line ends on the record's own %. A dashed **new list** line marks where the deck's 60 changed in MTGA: point at it, or tap it, to see the cards that came in and went out.
+- **Your record over time** is your win % after each match, oldest on the left, so the line ends on the record's own %. With one deck picked, a dashed **new list** line marks where the deck's 60 changed in MTGA: point at it, or tap it, to see the cards that came in and went out.
 - **When games end** puts each game on the turn it ended, wins on one row and losses on the other. Turns count both players', so turn 10 is your fifth turn or theirs.
 - Press a point in either chart to open that game turn by turn. A game with no record is found in the list instead.
 - **From the turn-by-turn records** counts three things across the deck's games: cards you **could have cast**, cards you **held** (both explained under [Turn by turn](#match-log-turn-by-turn)), and your **discard picks**, the cards you took after seeing their hand. **Show these games** narrows your games to the ones behind a count; **show all** brings the rest back.
@@ -62,7 +62,8 @@ One game, a turn at a time, as your log recorded it. It says what happened, not 
 - **Could have cast** is a card you could still have paid for, with the lands you had untapped, when you passed the turn, and couldn't cast later in the turn because it's sorcery speed.
 - **Held** is an instant, or a card with flash, that you kept with the mana up for it. That's usually a choice, not a mistake.
 - Mana from something other than a land, like a creature or a Treasure, isn't counted, so a card can be missing from those two lines, but it's never in them by mistake.
-- If Whetstone couldn't follow every turn of a game, it says so at the top, and some of the turns may be missing things.
+- If Whetstone couldn't follow every turn of a game, it says so at the top, and some of the turns may be missing things. MTGA also leaves an update out of its log when the table gets very full. If everything still adds up after it, the game only mentions it.
+- **Conjured** is a card an effect made during the game, like the planeswalkers from Change the Narrative. It was never in your deck.
 - Card names open the card viewer.
 
 ## Reviewing a game

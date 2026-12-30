@@ -145,6 +145,7 @@ TERMS = """HOW TO READ THE RECORD
 - "Could still cast": the same as "could have cast" for a card whose speed the engine doesn't know.
 - Their draws are hidden, so they are counted, not named. "Their hand showed" is a hand one of your spells revealed; "took" is the card you chose from it.
 - "Combat:" lines (when the record has combat) run in a combat's order: what attacked and what it attacked, what blocked what, then each hit. "Hit you for N" adds up one attacker's combat damage to a player. A token is named by its creature types ("Elf Warrior token").
+- "Conjured" is a card made during the game by an effect (Arena only): it was never in the deck, and it is a real card from then on.
 - "Used X's +1" is a planeswalker ability, by its loyalty cost. "Died to X" and "was destroyed by X" name what did it."""
 
 # What each event says. ACTS follow "You" / "They"; the others have the CARD
@@ -152,7 +153,7 @@ TERMS = """HOW TO READ THE RECORD
 # so the model reads the game in the sentences the player sees.
 _ACT = {"draw": "drew", "land": "played", "cast": "cast", "discard": "discarded",
         "took": "took", "sacrifice": "sacrificed", "mill": "milled", "seek": "sought",
-        "put": "put", "return": "returned"}
+        "put": "put", "return": "returned", "conjure": "conjured"}
 _PASSIVE = {"died": "died", "destroy": "was destroyed", "exile": "was exiled",
             "countered": "was countered"}
 _INTO = {"battlefield": " onto the battlefield", "graveyard": " into the graveyard",
@@ -208,13 +209,13 @@ def _board(board: list) -> str:
 
 
 def _where(kind: str, zone: str | None, who: str) -> str:
-    # Only a put, a return or a seek says where: a draw is always "into your hand".
-    if kind not in ("put", "return", "seek"):
+    # Only a put, a return, a seek or a conjure says where: a draw is always "into your hand".
+    if kind not in ("put", "return", "seek", "conjure"):
         return ""
     pos = "your" if who == "you" else "their"
     if zone == "hand":
         return f" to {pos} hand" if kind == "return" else f" into {pos} hand"
-    if kind == "put":
+    if kind in ("put", "conjure"):
         return _INTO.get(zone or "", "")
     if kind == "return":
         return f" to the {zone}" if zone else ""
@@ -356,10 +357,10 @@ def _turn_lines(t: dict) -> list[str]:
                                      f"{'from' if n > 0 else 'to'} {_name(card)}.")
             continue
         if kind in _ACT:
-            c = _cause(e) if kind in ("discard", "sacrifice") else None
+            c = _cause(e) if kind in ("discard", "sacrifice", "conjure") else None
             line["parts"].append(f"{_ACT[kind]} {_name(card) if card else 'a card'}"
                                  + _where(kind, e.get("zone"), who)
-                                 + (f" to {_name(c)}" if c else ""))
+                                 + (f" {'with' if kind == 'conjure' else 'to'} {_name(c)}" if c else ""))
             continue
         verb = _PASSIVE.get(kind) or (f"went to the {e['zone']}" if e.get("zone") else "moved")
         c = _cause(e) if kind in _BY else None

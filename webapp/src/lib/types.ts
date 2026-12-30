@@ -1353,6 +1353,9 @@ export type ArenaGame = ArenaGameHead & {
   record: number
   /** The checks this record failed; empty when every turn was followed. */
   gaps: string[]
+  /** Updates MTGA left out of the log during this game (over 50 objects). Not a
+   *  gap by itself: it is in `gaps` only when nothing later vouches for it. */
+  shortened: number
   life_you: number | null
   life_them: number | null
   /** The hand you kept, before any card went to the bottom. */
@@ -1424,12 +1427,10 @@ export type ArenaDeckStats = {
 }
 
 /** `GET /api/arena/stats`. `decks` newest first; a deck gets a button from
- *  `min_deck_matches` matches. `pick` is the deck played last that has one
- *  (D18), or '*'. */
+ *  `min_deck_matches` matches. The page opens on `all`. */
 export type ArenaStats = {
   decks: ArenaDeckStats[]
   all: ArenaDeckStats | null
-  pick: string
   min_deck_matches: number
   min_games: number
 }

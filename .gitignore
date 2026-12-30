@@ -86,6 +86,10 @@ plans/
 # Standing conventions for Claude Code sessions. Local-only by the same
 # reasoning as plans/ and HANDOFF.md.
 /CLAUDE.md
+# Maintainer-only release checklist, and the GitHub release body it produces for
+# each tag. The committed record of a release is CHANGELOG.md.
+/RELEASING.md
+/release-notes/
 
 # --- card scanner probe rig -----------------------------------------------
 # The scanner prototype the build session ports from (plans/card-scanner.md).

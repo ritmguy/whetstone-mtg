@@ -29,7 +29,8 @@ Z = {"hand1": (31, "ZoneType_Hand", THEM), "lib1": (32, "ZoneType_Library", THEM
      "gy1": (33, "ZoneType_Graveyard", THEM), "hand2": (35, "ZoneType_Hand", ME),
      "lib2": (36, "ZoneType_Library", ME), "gy2": (37, "ZoneType_Graveyard", ME),
      "bf": (28, "ZoneType_Battlefield", None), "stack": (27, "ZoneType_Stack", None),
-     "exile": (29, "ZoneType_Exile", None), "limbo": (30, "ZoneType_Limbo", None)}
+     "exile": (29, "ZoneType_Exile", None), "limbo": (30, "ZoneType_Limbo", None),
+     "side2": (38, "ZoneType_Sideboard", ME)}
 LAND, BEAR, SHOCK, SEIZE, SORCERY = 101, 102, 103, 106, 107     # yours
 THEIR_LAND, THEIR_BEAR, THEIR_A, THEIR_B = 901, 902, 903, 904
 TYPES = {LAND: ["CardType_Land"], BEAR: ["CardType_Creature"], SHOCK: ["CardType_Instant"],
@@ -556,6 +557,111 @@ def test_a_token_reads_by_its_name_on_the_page(member):
     assert {"target", "target_who", "amount", "cause"} <= set(block)
 
 
+# ======================================== cards from outside, and shortened updates
+
+STAND_IN = ("[Message summarized because one or more GameStateMessages exceeded the "
+            "50 GameObject or 50 Annotation limit.]")
+
+
+def outside_game(arrive, *, cut=None, turns=6) -> Log:
+    """A quiet game, a draw each turn of yours. `arrive(t)` runs in the upkeep
+    of turn 4; `cut` is a turn whose main phase ends on a shortened update."""
+    log = Log(detailed="ENABLED")
+    log.set_deck("DECK-A", "Deck A", DECK)
+    log.connect(DECK, seat=ME)
+    log.room(MID, "MatchGameRoomStateType_Playing", me=ME)
+    t = Table(log)
+    t.send(full=True)
+    for n in range(1, turns + 1):
+        who = ME if n % 2 == 0 else THEM
+        t.at(n, who, "Phase_Beginning")
+        if n == 4:
+            arrive(t)
+        if who == ME:
+            t.move(1100 + n, "lib2", "hand2", "Draw", LAND)
+        t.at(n, who, "Phase_Main1")
+        if n == cut:
+            log.raw(log._hdr(": Match to X: GreToClientEvent"), STAND_IN, "::: GameStateMessage",
+                    ":: GameObject Count = 51")
+    t.send(over=2)
+    log.room(MID, "MatchGameRoomStateType_MatchCompleted", winner=2, games=[2], me=ME)
+    return log
+
+
+def conjure(*zones, src="limbo", category="Conjure", owner=ME):
+    def arrive(t):
+        for k, z in enumerate(zones):
+            t.ids[src].append(8000 + k)
+            t.move(8000 + k, src, z, category, SHOCK, owner=owner)
+    return arrive
+
+
+def unexplained(t):
+    """A card in your hand that no move put there."""
+    t._put("hand2", 8000, SHOCK, ME)
+    t.send()
+
+
+def _only(log):
+    [m] = A.parse([("Player.log", log.text())])["matches"]
+    return m["records"][0]["record"]
+
+
+@pytest.mark.parametrize("arrive, n", [
+    (conjure("hand2"), 1), (conjure("lib2", "lib2", "lib2"), 3), (conjure("bf"), 1),
+    (conjure("hand2", src="side2", category="Put"), 1),       # Karn's wish
+    (conjure("hand1", owner=THEM), 0)])                       # theirs is not in your count
+def test_cards_from_outside_the_game_are_counted_not_a_gap(arrive, n):
+    """12 of 32 December games failed the deck count on conjured cards alone."""
+    r = _only(outside_game(arrive))
+    assert r["complete"], r["checks"]
+    said = r["checks"][G._DECK][1]
+    assert (f"{n} from outside" in said) if n else ("outside" not in said)
+
+
+def test_a_conjure_is_its_own_event_and_a_card_from_nowhere_is_still_a_gap():
+    r = _only(outside_game(conjure("hand2")))
+    [e] = [e for e in r["events"] if e["kind"] == "conjure"]
+    assert (e["who"], e["zone"], e["grp_id"]) == ("you", "hand", SHOCK)
+    r = _only(outside_game(unexplained))
+    assert not r["complete"] and not r["checks"][G._DECK][0]
+
+
+def test_a_shortened_update_is_noted_and_is_a_gap_only_when_nothing_vouches_for_it():
+    ok = _only(outside_game(lambda t: None, cut=3))
+    assert ok["complete"] and ok["checks"][G._CUT] == (True, "1 stand-ins")
+    late = _only(outside_game(lambda t: None, cut=6))         # no turn of yours after it
+    assert not late["complete"] and not late["checks"][G._CUT][0]
+    assert not _only(outside_game(unexplained, cut=3))["checks"][G._CUT][0]
+
+
+@pytest.mark.parametrize("cut, warned", [(3, False), (6, True)])
+def test_the_upload_warns_about_a_shortened_update_only_when_it_may_matter(member, cut, warned):
+    out = A.upload(member, [("Player.log", outside_game(lambda t: None, cut=cut).text())],
+                   resolve=lambda ids: {})
+    assert any("MTGA left part of 1 game out" in w for w in out["warnings"]) is warned
+    g = G.game(member, MID, 1, resolve=lambda ids: {})
+    assert g["shortened"] == 1 and bool(g["gaps"]) is warned
+
+
+@pytest.mark.parametrize("said, cleared", [
+    ("2 of 3 of your turns hold all 60; not turn 6", 0),      # fails later than the card explains
+    ("1 of 3 of your turns hold all 60; not turn 4", 1)])
+def test_recheck_clears_an_old_record_only_when_the_conjure_explains_it(member, said, cleared):
+    """The logs are gone, so an old record is cleared on its own evidence."""
+    A.ingest(member, A.parse([("Player.log", outside_game(conjure("hand2")).text())]),
+             resolve=lambda ids: {})
+    oid = member.execute("SELECT oracle_id FROM card WHERE name = 'Oracle of the Alpha'").fetchone()[0]
+    member.execute("UPDATE arena_event SET kind = 'moved', cause_grp = 777 WHERE kind = 'conjure'")
+    checks = json.loads(member.execute("SELECT checks FROM arena_game").fetchone()[0])
+    checks[G._DECK] = [False, said]
+    member.execute("UPDATE arena_game SET complete = 0, checks = ?", (json.dumps(checks),))
+    assert G.recheck(member, resolve=lambda ids: {777: oid}) == cleared
+    assert member.execute("SELECT complete FROM arena_game").fetchone()[0] == cleared
+    assert member.execute("SELECT COUNT(*) FROM arena_event WHERE kind = 'conjure'").fetchone()[0] == 1
+    assert G.recheck(member, resolve=lambda ids: {777: oid}) == 0
+
+
 # ===================================================================== store
 
 def test_a_newer_reading_replaces_an_older_record_but_never_the_current(member):
@@ -764,9 +870,9 @@ def test_stats_group_a_deck_by_what_it_is_not_its_name(member):
     assert set(by) == {"deck:7", "name:Affinity"}
     assert by["deck:7"]["label"] == "Affinity Here" and by["deck:7"]["matches"] == 3
     assert by["deck:7"]["record"] == {"won": 2, "lost": 1, "pct": 67}
-    # The one-match list gets no button; the deck played last WITH one is picked.
+    # The one-match list gets no button, and still counts under All decks.
     assert by["name:Affinity"]["matches"] < s["min_deck_matches"]
-    assert s["pick"] == "deck:7" and s["all"]["matches"] == 4
+    assert s["all"]["matches"] == 4
     heads = G.games(member)["games"]
     assert {h["match_id"]: h["group"] for h in heads}["X"] == "name:Affinity"
 
@@ -799,7 +905,7 @@ def test_stats_answer_their_contract_and_count_the_record(players):
     s = me.get("/api/arena/stats").json()
     assert set(s) == declared("ArenaStats")
     [d] = s["decks"]
-    assert set(d) == declared("ArenaDeckStats") and s["pick"] == "*"   # one match: no button
+    assert set(d) == declared("ArenaDeckStats")
     assert set(d["record"]) == declared("ArenaWL")
     assert set(d["trend"][0]) == declared("ArenaTrendPoint")
     assert (d["record"]["won"], d["record"]["lost"], d["draw"]["games"], d["play"]["games"]) == (0, 1, 1, 0)

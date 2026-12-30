@@ -4,7 +4,8 @@
   from his 27 real matches). Everything here is the engine's count
   (`arenagame.stats`); nothing is a model's word.
 
-  - Per deck (D18), starting on the deck played last. A deck gets a button
+  - Every deck together first, then one deck if you pick it (Chris
+    2026-12-30; D18 opened on the deck played last). A deck gets a button
     from `min_deck_matches` matches (3, D6's hunch floor); fewer, and it counts
     under "All decks" only. On 11/17 that was two decks and three one-offs.
   - A win % beside every W-L (D16, Chris: "add a w/l %"). The rest of the app
@@ -127,7 +128,7 @@
     draw, only at <span class="num">{stats.min_games}</span> games on each side{#if small < stats.min_games}{' '}(the
     smaller side here has <span class="num">{small}</span>){/if}.</p>
 
-  <p class="mlsub">How this deck is trending <span class="mlquiet">win % after each match ·
+  <p class="mlsub">Your record over time <span class="mlquiet"><b>{d.label}</b> · win % after each match ·
     oldest on the left</span></p>
   <div class="mlchart mltrend" bind:clientWidth={tw}>
     {#if trend}
@@ -171,7 +172,7 @@
           class="mlquiet">{l}</span>{/each}</div>
       {/if}
     {:else}
-      <p class="mlnone">A trend starts at two matches with this deck.</p>
+      <p class="mlnone">A trend starts at two matches.</p>
     {/if}
   </div>
 
@@ -199,7 +200,7 @@
           class="mlquiet">{l}</span>{/each}</div>
       {/if}
     {:else}
-      <p class="mlnone">No finished games with this deck yet.</p>
+      <p class="mlnone">No finished games yet.</p>
     {/if}
   </div>
 
@@ -236,7 +237,7 @@
         {/if}</li>
     </ul>
   {:else}
-    <p class="mlnone">No games with this deck have a turn-by-turn record yet. Games played with
+    <p class="mlnone">None of these games has a turn-by-turn record yet. Games played with
       MTGA's Detailed Logs on get one.</p>
   {/if}
   {/snippet}

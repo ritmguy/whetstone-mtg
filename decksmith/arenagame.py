@@ -44,6 +44,7 @@ Everything here is pure: messages in, plain data out. `store` writes it.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 
 # The record's own format. A record cannot be rebuilt (the log is gone), so a
@@ -65,6 +66,7 @@ from collections import Counter
 # A newer reading of a match REPLACES its older record (D28); a record of the
 # current format is never replaced.
 RECORD = 3
+_DECK, _CUT = "deck accounted for", "no summarized states"   # two of `_checks`
 
 _NO_CARD = {0, 3, None}
 _CARDISH = {"GameObjectType_Card", "GameObjectType_SplitCard"}
@@ -73,6 +75,10 @@ _CARDISH = {"GameObjectType_Card", "GameObjectType_SplitCard"}
 # copies of cards still in a hand.
 _NOT_A_PLACE = {"ZoneType_Limbo", "ZoneType_Revealed", "ZoneType_Pending",
                 "ZoneType_Suppressed", "ZoneType_Sideboard"}
+# Zones a card enters the game FROM. A move inside the game names the real zone
+# it left; a conjured card comes out of Limbo (21 of 21 on 12/29 and 12/30, and
+# nothing else did), and a wish (Karn, the Great Creator) out of the sideboard.
+_OUTSIDE = {"ZoneType_Limbo", "ZoneType_Sideboard"}
 _MAIN = {"Phase_Main1", "Phase_Main2"}
 # What can sit on the battlefield as a permanent: a card (a split card is one)
 # or a token. Anything else in that zone is not a permanent to count.
@@ -92,7 +98,7 @@ _KIND = {"Draw": "draw", "PlayLand": "land", "CastSpell": "cast", "Discard": "di
          "Destroy": "destroy", "Exile": "exile", "Sacrifice": "sacrifice", "Mill": "mill",
          "SBA_Damage": "died", "SBA_ZeroToughness": "died", "SBA_ZeroLoyalty": "died",
          "SBA_UnattachedAura": "died", "SBA_Deathtouch": "died", "Countered": "countered",
-         "Put": "put", "Return": "return", "Seek": "seek"}
+         "Put": "put", "Return": "return", "Seek": "seek", "Conjure": "conjure"}
 _SKIP = {"Resolve", "nil", None}
 # Format 2 (B1b). `combat_damage` is DamageDealt `type` 1, `damage` anything
 # else: P2 read the Bowmasters ping as type 2 and every combat hit as type 1.
@@ -168,6 +174,8 @@ class Recorder:
         self.reason = None
         self.over = False
         self.summarized = 0
+        self.cut_at: list[int] = []           # the turn of each shortened update
+        self.entered = 0      # cards of yours that came from outside the game, net
         # Format 2 (B1b).
         self.known: dict[int, dict] = {}      # every object ever sent, by instance id
         self.renamed: dict[int, int] = {}     # new instance id -> the one before it
@@ -184,9 +192,14 @@ class Recorder:
         r = self.T.get(n)
         if r is None:
             r = self.T[n] = {"active": None, "life": {}, "hand": None, "lands": None,
-                             "left": None, "census": None, "spent": Counter(),
+                             "left": None, "census": None, "outside": 0, "spent": Counter(),
                              "offered": {}, "mana": {}, "drew": 0, "board": None}
         return r
+
+    def cut(self):
+        """MTGA wrote `[Message summarized ...]` in place of a game state."""
+        self.summarized += 1
+        self.cut_at.append(self.turn)
 
     def _ids(self, ztype: str, owner=None) -> list[int]:
         out = []
@@ -406,7 +419,7 @@ class Recorder:
             if self.phase == "Phase_Main1" and rec["hand"] is None:
                 rec["hand"] = [self._gid(i) for i in self._ids("ZoneType_Hand", self.me)]
                 rec["lands"] = len(self._lands())
-                rec["census"] = self._census()
+                rec["census"], rec["outside"] = self._census(), self.entered
         # Their hand, when something of yours shows it: the first sight of each
         # card (an instance id is stable while it stays in the hand).
         for i in self._ids("ZoneType_Hand"):
@@ -423,6 +436,10 @@ class Recorder:
             cat = d.get("category")
             kind = None if cat in _SKIP else _KIND.get(cat, "moved")
             dest = self.zones.get(d.get("zone_dest")) or {}
+            src = (self.zones.get(d.get("zone_src")) or {}).get("type")
+            into = dest.get("type")
+            came = (int((src in _OUTSIDE or cat == "Conjure") and into not in _NOT_A_PLACE)
+                    - int(into == "ZoneType_Sideboard" and src not in _NOT_A_PLACE))
             for i in a.get("affectedIds") or []:
                 o = self.objs.get(i) or {}
                 g = self._gid(i)
@@ -433,6 +450,8 @@ class Recorder:
                     g, _ = self._card_of(i)
                     o = o or next((self._obj(x) for x in self._chain(i) if self._obj(x)), {})
                 seat = o.get("ownerSeatId") or o.get("controllerSeatId") or dest.get("ownerSeatId")
+                if came and seat == self.me and (not o or o.get("type") in _CARDISH):
+                    self.entered += came
                 if kind == "draw":
                     rec["drew"] += seat == self.me
                 if kind:
@@ -607,11 +626,18 @@ class Recorder:
 
     def _checks(self, size: int | None) -> dict:
         out = {}
-        snaps = [(n, r["census"]) for n, r in sorted(self.T.items()) if r["census"] is not None]
-        bad = [n for n, c in snaps if sum(v for k, v in c.items() if k != "unknown") != size]
-        out["deck accounted for"] = (bool(snaps) and size is not None and not bad,
+        # The deck plus whatever came in from outside it. Until 2026-12-30 it was
+        # the deck alone, and conjured cards (Change the Narrative, Oracle of the
+        # Alpha) marked 12 of the 32 December games incomplete that were whole.
+        snaps = [(n, r["census"], r["outside"]) for n, r in sorted(self.T.items())
+                 if r["census"] is not None]
+        bad = [n for n, c, more in snaps
+               if size is None or sum(v for k, v in c.items() if k != "unknown") != size + more]
+        out[_DECK] = (bool(snaps) and size is not None and not bad,
                                      f"{len(snaps) - len(bad)} of {len(snaps)} of your turns "
-                                     f"hold all {size}" + (f"; not turn {bad[0]}" if bad else ""))
+                                     f"hold all {size}" + (f" and {self.entered} from outside the game"
+                                                           if self.entered else "")
+                                     + (f"; not turn {bad[0]}" if bad else ""))
         hands = [g for r in self.T.values() if r["hand"] is not None for g in r["hand"]]
         blind = sum(1 for g in hands if g is None)
         out["hand has identities"] = (blind == 0, f"{len(hands) - blind} of {len(hands)}")
@@ -651,8 +677,78 @@ class Recorder:
                       and "Land" in b["types"].split()) != r["lands"]]
         out["board lands match"] = (not off, f"{len(seen) - len(off)} of {len(seen)} of your turns"
                                     + (f"; not turn {off[0]}" if off else ""))
-        out["no summarized states"] = (self.summarized == 0, f"{self.summarized} stand-ins")
+        # MTGA leaves out an update over 50 objects or 50 annotations. The one
+        # real case (12/29, 51 objects) lost nothing: it resent a table the
+        # record already had. So it is a gap only when something else fails, or
+        # when no later turn of yours is there to say the cards still add up.
+        after = not self.cut_at or any(n > max(self.cut_at) for n, *_ in snaps)
+        out[_CUT] = (not self.summarized or (after and all(ok for ok, _ in out.values())),
+                     f"{self.summarized} stand-ins")
         return out
+
+
+# What a card's text says when it makes or fetches a card from outside the game.
+_CONJURES = re.compile(r"\bconjure", re.I)
+_WISHES = re.compile(r"\bfrom outside the game\b", re.I)
+_HELD = re.compile(r"(\d+) of (\d+) of your turns hold all (\d+); not turn (\d+)$")
+
+
+def recheck(conn, *, resolve=None) -> int:
+    """Clear records marked incomplete only because cards came in from outside
+    the game. Their logs are gone, so this reads the record: a conjure was kept
+    as `moved` with its cause. Returns how many became complete.
+
+    The old check compared every turn with the deck's own size, so a card from
+    outside fails every later turn and no earlier one. A record is cleared only
+    when BOTH the first failing turn and how many failed are what its arrivals
+    predict. On prod, 2026-12-30: 13 of 13 games with an arrival matched exactly
+    (12 conjures, one Karn), and the one failure with none stayed failed."""
+    from .arenalog import _resolver
+    failed = [(r[0], r[1], json.loads(r[2])) for r in conn.execute(
+        "SELECT match_id, game, checks FROM arena_game WHERE complete = 0")]
+    failed = [f for f in failed if not f[2].get(_DECK, [True])[0]]
+    moves = conn.execute(
+        """SELECT match_id, game, seq, turn, who, kind, zone, phase, cause_grp FROM arena_event
+           WHERE cause_grp IS NOT NULL AND (kind IN ('moved', 'conjure')
+                 AND zone IN ('hand', 'library', 'battlefield') OR kind = 'put' AND zone = 'hand')
+           ORDER BY match_id, game, seq""").fetchall()
+    if not moves or not (failed or any(m[5] == "moved" for m in moves)):
+        return 0
+    oid = _resolver(conn, resolve)(sorted({m[8] for m in moves})) or {}
+    text = {}
+    for g, o in oid.items():
+        row = conn.execute("SELECT oracle_text FROM card WHERE oracle_id = ?", (o,)).fetchone()
+        text[int(g)] = (row and row[0]) or ""
+    came: dict[tuple, list] = {}
+    for mid, n, seq, turn, who, kind, _, phase, cause in moves:
+        says = text.get(cause, "")
+        if kind == "moved" and _CONJURES.search(says):
+            conn.execute("UPDATE arena_event SET kind = 'conjure' "
+                         "WHERE match_id = ? AND game = ? AND seq = ?", (mid, n, seq))
+            kind = "conjure"
+        if who == "you" and (kind == "conjure" or kind == "put" and _WISHES.search(says)):
+            came.setdefault((mid, n), []).append((turn, phase))
+    cleared = 0
+    for mid, n, checks in failed:
+        said = _HELD.search(checks[_DECK][1])
+        if not said or (mid, n) not in came:
+            continue
+        ok, of, size, first = map(int, said.groups())
+        turn, phase = came[(mid, n)][0]
+        # Your hand is read as your main phase begins: an upkeep conjure is in
+        # that turn's count, a main-phase one is not until the next.
+        short = [t for (t,) in conn.execute(
+            "SELECT turn FROM arena_turn WHERE match_id = ? AND game = ? AND hand IS NOT NULL "
+            "ORDER BY turn", (mid, n)) if t > turn or t == turn and phase == "beginning"]
+        if short[:1] != [first] or len(short) != of - ok:
+            continue
+        checks[_DECK] = [True, f"{of} of {of} of your turns hold all {size} and "
+                               f"{len(came[(mid, n)])} from outside the game (rechecked)"]
+        whole = all(v[0] for v in checks.values())
+        conn.execute("UPDATE arena_game SET checks = ?, complete = ? WHERE match_id = ? AND game = ?",
+                     (json.dumps(checks), int(whole), mid, n))
+        cleared += whole
+    return cleared
 
 
 # ===================================================================== store
@@ -868,6 +964,7 @@ def game(conn, match_id: str, n: int, *, resolve=None) -> dict | None:
     checks = json.loads(g["checks"])
     return {**head, "record": g["record"],
             "gaps": [k for k, v in checks.items() if not v[0]],
+            "shortened": int(checks.get(_CUT, [True, "0"])[1].split()[0]),
             "life_you": g["life_you"], "life_them": g["life_them"],
             "opening": None if opening is None else hand(opening),
             "keeps": json.loads(g["keeps"] or "[]"),
@@ -1044,7 +1141,5 @@ def stats(conn, *, resolve=None) -> dict:
 
     decks = sorted((build(k, ms) for k, ms in groups.items()),
                    key=lambda d: d["last_at"] or "", reverse=True)
-    shown = [d for d in decks if d["matches"] >= MIN_DECK_MATCHES]
     return {"decks": decks, "all": build("*", matches) if matches else None,
-            "pick": shown[0]["key"] if shown else "*",
             "min_deck_matches": MIN_DECK_MATCHES, "min_games": MIN_GAMES}

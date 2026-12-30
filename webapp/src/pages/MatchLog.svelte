@@ -25,8 +25,9 @@
   page, and the upload is its one row under the title with no section head:
   you add a log once a day and read the record every time. `?deck=` picks
   the deck it shows: a deck id (the deck page's link), `name:<MTGA name>` for
-  a deck that isn't in Decks, or `all`; with none, the deck played last
-  (D18). The games list follows that deck, and a count's "show these games"
+  a deck that isn't in Decks, or `all`; with none, every deck, and its button
+  comes first (Chris 2026-12-30; D18 opened on the deck played last, which
+  read as the whole record). The games list follows that deck, and a count's "show these games"
   narrows it further (D19).
 
   B4 (D30-D36, Chris 2026-11-18): "Notes" sits under "How you're playing".
@@ -108,19 +109,19 @@
 
   /** `?deck=` as a stats key: digits are a deck here, `all` is every deck. */
   const selected = $derived(
-    !deckParam ? (stats?.pick ?? '*') : deckParam === 'all' ? '*'
+    !deckParam || deckParam === 'all' ? '*'
       : /^\d+$/.test(deckParam) ? `deck:${deckParam}` : deckParam)
   const pick = (key: string) => {
     shown = null
     gamesAll = false
-    setParams({ deck: key === '*' ? 'all' : key.startsWith('deck:') ? key.slice(5) : key })
+    setParams({ deck: key === '*' ? null : key.startsWith('deck:') ? key.slice(5) : key })
   }
   const label = $derived(selected === '*' ? null
     : stats?.decks.find(d => d.key === selected)?.label ?? null)
   // The deck buttons, as MatchStats draws them: a deck from `min_deck_matches`.
   const deckButtons = $derived(!stats ? [] : [
-    ...stats.decks.filter(d => d.matches >= stats!.min_deck_matches || d.key === selected),
     ...(stats.all ? [stats.all] : []),
+    ...stats.decks.filter(d => d.matches >= stats!.min_deck_matches || d.key === selected),
   ])
   const shownKey = $derived(((selected === '*' ? stats?.all : stats?.decks.find(x => x.key === selected))
     ?? stats?.all)?.key ?? '')
@@ -291,7 +292,7 @@
   // "You Leyline of the Void went to the battlefield" (screenshot, 11/16).
   const ACT: Record<string, string> = {
     draw: 'drew', land: 'played', cast: 'cast', discard: 'discarded', took: 'took',
-    sacrifice: 'sacrificed', mill: 'milled', seek: 'sought', put: 'put', return: 'returned',
+    sacrifice: 'sacrificed', mill: 'milled', seek: 'sought', conjure: 'conjured', put: 'put', return: 'returned',
   }
   const PASSIVE: Record<string, string> = {
     died: 'died', destroy: 'was destroyed', exile: 'was exiled', countered: 'was countered',
@@ -303,7 +304,7 @@
   // A sentence is fragments: words, and cards that open the viewer. Combat
   // and "X did Y to Z" need two cards in one sentence (format 2, B1b).
   type Frag = { t: string } | { c: ArenaCard | null }
-  type Part = { pre: string; card: ArenaCard | null; post: string; hidden?: number; cause?: ArenaCard | null }
+  type Part = { pre: string; card: ArenaCard | null; post: string; hidden?: number; cause?: ArenaCard | null; by?: string }
   type Line = { who: 'you' | 'them'; parts: Part[]; after: Frag[][] }
   type Side = 'you' | 'them'
 
@@ -364,12 +365,12 @@
   const BY: Record<string, string> = { died: ' to ', destroy: ' by ', exile: ' by ', countered: ' by ' }
 
   function where(kind: string, zone: string | null, who: 'you' | 'them') {
-    // Only a put, a return or a seek says where: a draw is always "into your
+    // Only a put, a return, a seek or a conjure says where: a draw is always "into your
     // hand", which read "drew Sheoldred into your hand" on every turn.
-    if (!['put', 'return', 'seek'].includes(kind)) return ''
+    if (!['put', 'return', 'seek', 'conjure'].includes(kind)) return ''
     if (zone === 'hand') return kind === 'return' ? ` to ${who === 'you' ? 'your' : 'their'} hand`
       : ` into ${who === 'you' ? 'your' : 'their'} hand`
-    if (kind === 'put') return INTO[zone ?? ''] ?? ''
+    if (kind === 'put' || kind === 'conjure') return INTO[zone ?? ''] ?? ''
     if (kind === 'return') return zone ? ` to the ${zone}` : ''
     return ''
   }
@@ -435,9 +436,10 @@
         continue
       }
       if (ACT[e.kind]) {
-        const cause = e.kind === 'discard' || e.kind === 'sacrifice' ? causeOf(e) : null
+        const cause = ['discard', 'sacrifice', 'conjure'].includes(e.kind) ? causeOf(e) : null
         l.parts.push({ pre: ACT[e.kind] + (e.card ? ' ' : ' a card'), card: e.card,
-                       post: where(e.kind, e.zone, who), cause })
+                       post: where(e.kind, e.zone, who), cause,
+                       by: e.kind === 'conjure' ? ' with ' : ' to ' })
         continue
       }
       const verb = PASSIVE[e.kind] ?? (e.zone ? `went to the ${e.zone}` : 'moved')
@@ -521,8 +523,9 @@
 {/snippet}
 
 {#snippet howWhy()}
-  <p>Counted from your games, one deck at a time. <b>The trend</b> is your win % after each
-    match, oldest on the left, and a dashed line marks where the deck's 60 changed: point at
+  <p>Counted from your games: every deck together, or the one you pick at the top. <b>Your
+    record over time</b> is your win % after each match, oldest on the left. With one deck
+    picked, a dashed line marks where the deck's 60 changed: point at
     it to see the cards. <b>When games end</b> puts each game at the turn it ended, both
     players' turns counted. Press a point to open its game. The last three counts come from
     games with a turn-by-turn record.</p>
@@ -671,6 +674,9 @@
     {#if rec.gaps.length}
       <p class="formmsg mlgap">Whetstone couldn't follow every turn of this game, so some of
         what's below may be missing.</p>
+    {:else if rec.shortened}
+      <p class="mlwho mlquiet">MTGA left {rec.shortened === 1 ? 'one update' : `${rec.shortened} updates`}
+        of this game out of its log. Your cards and both life totals still add up after it.</p>
     {/if}
     <GameReview game={rec} cards={recCards} onturn={goTurn} oncard={viewId}
                 onkept={() => { if (opened) { readGame(opened, true); makeNotes(opened) } }}>
@@ -731,7 +737,7 @@
           {/if}
           {#each r.lines as l (l.who)}
             <p class="mlline">{#if l.parts.length}<span class="mlactor">{l.who === 'you' ? 'You' : 'They'}</span>
-              {#each l.parts as p, i}{#if i}{', '}{/if}{p.pre}{#if p.card}{@render name(p.card)}{/if}{p.post}{#if p.cause}{' to '}{@render name(p.cause)}{/if}{/each}.{/if}
+              {#each l.parts as p, i}{#if i}{', '}{/if}{p.pre}{#if p.card}{@render name(p.card)}{/if}{p.post}{#if p.cause}{p.by}{@render name(p.cause)}{/if}{/each}.{/if}
               {#each l.after as s}{' '}{@render frags(s)}{/each}</p>
           {/each}
           {#if r.combat.length}

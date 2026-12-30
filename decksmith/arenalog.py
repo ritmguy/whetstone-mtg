@@ -65,6 +65,7 @@ MIN_GAMES = 25
 
 _HEADER = re.compile(r"^\[(UnityCrossThreadLogger|Client GRE)\]")
 _JSON_START = re.compile(r"[\[{]")
+_CUT = re.compile(r"[^\n]*GreToClientEvent\s*\[Message summarized")
 _DECODER = json.JSONDecoder()
 _ACCOUNT_LINE = re.compile(r"Updated account\. DisplayName:.*?,\s*AccountID:\s*([^,\s]+)")
 # Every match line names the LOCAL account: "Match to <id>: GreToClientEvent"
@@ -225,6 +226,13 @@ class _Reader:
             return          # engine start-up noise before the first entry
         text = "\n".join(buf)
         start = tag.end()
+        if _CUT.match(text, start):
+            # The placeholder stands where the JSON would be, so `_gre` never
+            # saw it: until 2026-12-30 the upload warned and the game's own
+            # record said nothing was missing.
+            if self._rec is not None:
+                self._rec.cut()
+            return
         m = _JSON_START.search(text, start)
         if not m:
             return
@@ -437,7 +445,7 @@ class _Reader:
         gsm = msg.get("gameStateMessage")
         if not isinstance(gsm, dict):
             if self._rec is not None:
-                self._rec.summarized += 1   # the record says it has a gap
+                self._rec.cut()   # the record says it has a gap
             return          # a "[Message summarized ...]" stand-in
         gi = gsm.get("gameInfo") or {}
         if gi.get("matchID"):
@@ -821,7 +829,7 @@ def ingest(conn, parsed: dict, *, resolve=None, at: str | None = None) -> dict:
     backfill), and a record is never replaced, since its log is gone.
 
     Returns {upload_id, new, already, incomplete, skipped, record: {won,
-    lost, unknown}, recorded, partial, matches: [{match_id, played_at, format, bo, won,
+    lost, unknown}, recorded, partial, shortened, matches: [{match_id, played_at, format, bo, won,
     deck_name, deck: which_deck() | None, opponent: {field_id, name, by,
     hits, of} | None}], decks_not_here: [{arena_id, name, format, cards,
     closest}], unread, inventory, account: {hash, changed}, files}.
@@ -881,12 +889,14 @@ def ingest(conn, parsed: dict, *, resolve=None, at: str | None = None) -> dict:
                      "deck_name": m["deck_name"], "deck": deck,
                      "opponent": placed and {"field_id": opp, **placed}})
     have_record = arenagame.stored(conn)
-    recorded = partial = 0
+    recorded = partial = shortened = 0
     for m in parsed.get("matches") or []:
         if m["match_id"] in have_record or not m.get("records"):
             continue
         recorded += arenagame.store(conn, m["match_id"], m["records"])
         partial += sum(1 for g in m["records"] if not g["record"]["complete"])
+        shortened += sum(1 for g in m["records"] if not g["record"]["checks"][arenagame._CUT][0])
+    arenagame.recheck(conn, resolve=resolve)
     conn.commit()
     healed = rematch(conn, resolve=resolve)
 
@@ -907,7 +917,7 @@ def ingest(conn, parsed: dict, *, resolve=None, at: str | None = None) -> dict:
             "incomplete": len(parsed.get("incomplete") or []),
             "skipped": parsed.get("skipped", 0),
             "record": {"won": won, "lost": lost, "unknown": len(new) - won - lost},
-            "recorded": recorded, "partial": partial,
+            "recorded": recorded, "partial": partial, "shortened": shortened,
             "matches": rows, "decks_not_here": not_here,
             "unread": len(ids - set(oid)), "replaced": healed["placed"],
             "inventory": parsed.get("inventory"),
@@ -1530,8 +1540,10 @@ def upload(conn, files: list[tuple[str, str]], *, resolve=None, at: str | None =
     - his `Player.log` said `DETAILED LOGS: DISABLED` and held all 3 matches
       (the marker is written at launch), so the Detailed Logs advice is given
       only when the upload holds no game, never on the marker alone;
-    - `[Message summarized]` gaps were 0 in that log, so they are worth a
-      sentence when they do appear: an opponent's cards may be missing.
+    - MTGA leaves out an update of more than 50 objects (`[Message summarized]`).
+      The first real one (12/29) lost no card, and this used to warn anyway; now
+      it warns only when the game's own checks can't vouch for it, and the game
+      itself says it happened (`ArenaGame.shortened`).
     """
     at = at or _now()
     parsed = parse(files)
@@ -1612,10 +1624,11 @@ def upload(conn, files: list[tuple[str, str]], *, resolve=None, at: str | None =
         warnings.append(f"{other} of these matches {'were' if other > 1 else 'was'} in a queue "
                         "Whetstone doesn't measure (like Alchemy, Explorer or Brawl): counted, "
                         "but not added to your field.")
-    gaps = sum(f["summarized"] for f in finfo)
-    if gaps and res["matches"]:
-        warnings.append("MTGA shortened some game updates in this log, so a card or two an "
-                        "opponent showed may be missing.")
+    if res["shortened"]:
+        n = res["shortened"]
+        warnings.append(f"MTGA left part of {n} game{'s' if n > 1 else ''} out of this log, and "
+                        "Whetstone can't tell that nothing was lost, so a card or two may be "
+                        "missing.")
     if res["account"]["changed"]:
         warnings.append("This log is from a different MTGA account than the logs you added "
                         "before.")
